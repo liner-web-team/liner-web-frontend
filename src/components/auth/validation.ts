@@ -6,7 +6,7 @@ export type SignInErrors = {
 }
 
 export type SignUpErrors = {
-  name?: string
+  username?: string
   email?: string
   password?: string
   confirmPassword?: string
@@ -38,21 +38,23 @@ export function validateSignIn(values: {
 
   return errors
 }
-
+//проверка данных формы регистрации перед отправкой запроса на Backend.
 export function validateSignUp(values: {
-  name: string
+  username: string
   email: string
   password: string
   confirmPassword: string
 }): SignUpErrors {
   const errors: SignUpErrors = {}
-  const name = values.name.trim()
+  const username = values.username.trim()
 
-  if (!name) errors.name = 'Full name is required.'
-  else if (name.length < 2) errors.name = 'Enter your full name.'
+  if (!username) {
+    errors.username = 'Username is required.'
+  }
 
   const emailError = validateEmail(values.email)
   const passwordError = validatePassword(values.password)
+
   if (emailError) errors.email = emailError
   if (passwordError) errors.password = passwordError
 

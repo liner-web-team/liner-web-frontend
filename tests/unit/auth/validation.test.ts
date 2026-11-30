@@ -33,7 +33,7 @@ describe('Auth validation', () => {
 
   it('rejects mismatched registration passwords', () => {
     const errors = validateSignUp({
-      name: 'Test User',
+      username: 'Test User',
       email: 'user@example.com',
       password: 'password123',
       confirmPassword: 'different123',
@@ -44,12 +44,23 @@ describe('Auth validation', () => {
 
   it('accepts valid registration data', () => {
     const errors = validateSignUp({
-      name: 'Test User',
+      username: 'Test User',
       email: 'user@example.com',
       password: 'password123',
       confirmPassword: 'password123',
     })
 
     expect(hasErrors(errors)).toBe(false)
+  })
+
+  it('rejects an empty username', () => {
+    const errors = validateSignUp({
+      username: '',
+      email: 'user@example.com',
+      password: 'password123',
+      confirmPassword: 'password123',
+    })
+
+    expect(errors.username).toBe('Username is required.')
   })
 })

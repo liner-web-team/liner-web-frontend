@@ -17,7 +17,7 @@ export function SignUpForm({ onSwitchToSignIn }: SignUpFormProps) {
   const message = useAuthStore((state) => state.message)
   const clearFeedback = useAuthStore((state) => state.clearFeedback)
 
-  const [name, setName] = useState('')
+  const [username, setUsername] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
@@ -27,11 +27,11 @@ export function SignUpForm({ onSwitchToSignIn }: SignUpFormProps) {
     event.preventDefault()
     clearFeedback()
 
-    const nextErrors = validateSignUp({ name, email, password, confirmPassword })
+    const nextErrors = validateSignUp({ username, email, password, confirmPassword })
     setErrors(nextErrors)
     if (hasErrors(nextErrors)) return
 
-    const ok = await signUp({ name, email, password, confirmPassword })
+    const ok = await signUp({ username, email, password, confirmPassword })
     if (ok) {
       window.setTimeout(() => navigate('/'), 700)
     }
@@ -46,17 +46,17 @@ export function SignUpForm({ onSwitchToSignIn }: SignUpFormProps) {
   return (
     <form className="auth-form" onSubmit={handleSubmit} noValidate>
       <TextField
-        name="name"
-        label="Full name"
+        name="username"
+        label="Username"
         type="text"
-        autoComplete="name"
-        placeholder="Enter full name"
-        value={name}
-        error={errors.name}
+        autoComplete="username"
+        placeholder="Enter username"
+        value={username}
+        error={errors.username}
         disabled={loading}
         onChange={(event) => {
-          setName(event.target.value)
-          clearFieldError('name')
+          setUsername(event.target.value)
+          clearFieldError('username')
         }}
       />
 

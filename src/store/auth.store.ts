@@ -5,12 +5,19 @@
 import { create } from 'zustand'
 import { dependencies } from '../config/dependencies'
 import type { IAuthService } from '../interfaces/auth-service.interface'
-import type { AuthUser, SignInPayload, SignUpPayload } from '../types/auth'
+import { setAccessTokenProvider } from '../api/clients/http-client'
+import type {
+  AuthUser,
+  AuthSession,
+  SignInPayload,
+  SignUpPayload,
+} from '../types/auth'
 
 type AuthStatus = 'idle' | 'loading' | 'success' | 'error'
 
 type AuthState = {
   user: AuthUser | null
+  session: AuthSession | null
   status: AuthStatus
   message: string | null
   setUser: (user: AuthUser | null) => void
@@ -24,10 +31,11 @@ type AuthState = {
 export function createAuthStore(authService: IAuthService) {
   return create<AuthState>((set) => ({
     user: null,
+    session: null,
     status: 'idle',
     message: null,
 
-    setUser: (user) => set({ user }),
+    setUser: (user) => set({ user, session: null }),
 
     clearFeedback: () =>
       set({ status: 'idle', message: null }),
@@ -48,8 +56,9 @@ export function createAuthStore(authService: IAuthService) {
 
         set({
           user: result.user,
+          session: result.session ?? null,
           status: 'success',
-          message: 'Signed in successfully. Backend auth is not connected yet.',
+          message: 'Signed in successfully.',
         })
 
         return true
@@ -78,8 +87,9 @@ export function createAuthStore(authService: IAuthService) {
 
         set({
           user: result.user,
+          session: result.session ?? null,
           status: 'success',
-          message: 'Account details accepted locally. No real account was created.',
+          message: 'Account created successfully.',
         })
 
         return true
@@ -95,6 +105,7 @@ export function createAuthStore(authService: IAuthService) {
     signOut: () =>
       set({
         user: null,
+        session: null,
         status: 'idle',
         message: null,
       }),
@@ -103,3 +114,8 @@ export function createAuthStore(authService: IAuthService) {
 
 // Создание единственного экземпляра Store для приложения.
 export const useAuthStore = createAuthStore(dependencies.authService)
+
+// Предоставление актуального Access Token для HTTP-клиента.
+setAccessTokenProvider(
+  () => useAuthStore.getState().session?.accessToken ?? null,
+)
