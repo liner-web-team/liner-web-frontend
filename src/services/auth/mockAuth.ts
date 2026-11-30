@@ -41,7 +41,7 @@ export async function mockSignUp(payload: SignUpPayload): Promise<AuthResult> {
   await wait(MOCK_DELAY_MS)
 
   const email = payload.email.trim().toLowerCase()
-  const name = payload.name.trim()
+  const name = payload.username.trim()
 
   if (email === 'taken@liner.app') {
     return {

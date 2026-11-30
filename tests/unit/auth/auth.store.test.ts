@@ -10,6 +10,11 @@ const testUser = {
     email: 'test@example.com',
 }
 
+const testSession = {
+    accessToken: 'test-access-token',
+    accessTokenExpiresAt: '2030-01-01T12:00:00.000Z',
+}
+
 const defaultService: IAuthService = {
     signIn: async () => ({ ok: false, message: 'Not configured' }),
     signUp: async () => ({ ok: false, message: 'Not configured' }),
@@ -26,7 +31,7 @@ describe('Auth Store', () => {
     it('saves the user after successful sign-in', async () => {
         const store = createAuthStore({
             ...defaultService,
-            signIn: async () => ({ ok: true, user: testUser }),
+            signIn: async () => ({ ok: true, user: testUser, session: testSession }),
         })
 
         const result = await store.getState().signIn({
@@ -36,6 +41,7 @@ describe('Auth Store', () => {
 
         expect(result).toBe(true)
         expect(store.getState().user).toEqual(testUser)
+        expect(store.getState().session).toEqual(testSession)
         expect(store.getState().status).toBe('success')
     })
 
@@ -62,7 +68,7 @@ describe('Auth Store', () => {
     it('clears the user after sign-out', async () => {
         const store = createAuthStore({
             ...defaultService,
-            signIn: async () => ({ ok: true, user: testUser }),
+            signIn: async () => ({ ok: true, user: testUser, session: testSession }),
         })
 
         await store.getState().signIn({
@@ -79,11 +85,11 @@ describe('Auth Store', () => {
     it('saves the user after successful sign-up', async () => {
         const store = createAuthStore({
             ...defaultService,
-            signUp: async () => ({ ok: true, user: testUser }),
+            signUp: async () => ({ ok: true, user: testUser, session: testSession }),
         })
 
         const result = await store.getState().signUp({
-            name: 'Test User',
+            username: 'Test User',
             email: 'test@example.com',
             password: 'password123',
             confirmPassword: 'password123',
@@ -91,6 +97,7 @@ describe('Auth Store', () => {
 
         expect(result).toBe(true)
         expect(store.getState().user).toEqual(testUser)
+        expect(store.getState().session).toEqual(testSession)
         expect(store.getState().status).toBe('success')
     })
 
@@ -104,7 +111,7 @@ describe('Auth Store', () => {
         })
 
         const result = await store.getState().signUp({
-            name: 'Test User',
+            username: 'Test User',
             email: 'test@example.com',
             password: 'password123',
             confirmPassword: 'password123',
