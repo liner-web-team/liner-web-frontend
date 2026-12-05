@@ -545,15 +545,53 @@
   text-underline-offset: 2px;
 }
 
+/* ==========================================================================
+   Responsive
+   1024px tablet landscape · 900px tablet portrait (stacked card)
+   600px large phone · 480px phone · 360px small phone · short landscape
+   ========================================================================== */
+
+@supports (min-height: 100dvh) {
+  .auth-page { min-height: 100dvh; }
+}
+
+/* Tablet landscape */
+@media (max-width: 1024px) {
+  .auth-card {
+    width: min(900px, 100%);
+    grid-template-columns: minmax(0, 0.45fr) minmax(0, 0.55fr);
+  }
+
+  .auth-left {
+    padding: 24px 22px 28px;
+  }
+
+  .auth-orbit--lg { width: 290px; height: 290px; }
+  .auth-orbit--md { width: 205px; height: 205px; }
+  .auth-orbit--sm { width: 130px; height: 130px; }
+
+  .auth-right {
+    padding: 32px 28px;
+  }
+}
+
+/* Tablet portrait: stack the brand panel above the form */
 @media (max-width: 900px) {
+  .auth-page {
+    place-items: start center;
+    padding: 32px 24px;
+    overflow-y: auto;
+  }
+
   .auth-card {
     grid-template-columns: 1fr;
+    width: min(560px, 100%);
     min-height: auto;
   }
 
   .auth-left {
-    min-height: 280px;
-    padding-bottom: 180px;
+    min-height: 260px;
+    padding-bottom: 170px;
   }
 
   .auth-left__art {
@@ -566,28 +604,173 @@
   }
 
   .auth-right {
-    padding: 28px 22px 32px;
+    padding: 32px 32px 36px;
+  }
+
+  .auth-right__inner {
+    width: 100%;
+    max-width: 420px;
   }
 }
 
-@media (max-width: 520px) {
+/* Large phone */
+@media (max-width: 600px) {
   .auth-page {
-    padding: 12px;
+    padding: 20px 16px;
+  }
+
+  .auth-left {
+    min-height: 220px;
+    padding: 20px 20px 140px;
+  }
+
+  .auth-orbit--lg { width: 230px; height: 230px; }
+  .auth-orbit--md { width: 165px; height: 165px; }
+  .auth-orbit--sm { width: 105px; height: 105px; }
+
+  .auth-disc {
+    width: 64px;
+    height: 64px;
+  }
+
+  .auth-wave--left { left: calc(50% - 90px); }
+  .auth-wave--right { left: calc(50% + 56px); }
+
+  .auth-right {
+    padding: 26px 22px 30px;
+  }
+}
+
+/* Phone */
+@media (max-width: 480px) {
+  .auth-page {
+    padding: 12px 12px calc(12px + env(safe-area-inset-bottom, 0px));
   }
 
   .auth-card {
     border-radius: 14px;
   }
 
+  .auth-left {
+    min-height: 180px;
+    padding: 16px 16px 112px;
+  }
+
   .auth-left__top {
     flex-wrap: wrap;
+  }
+
+  .auth-left__title {
+    width: 100%;
+    font-size: 1.35rem;
+  }
+
+  .auth-orbit--lg { width: 190px; height: 190px; }
+  .auth-orbit--md { width: 135px; height: 135px; }
+  .auth-orbit--sm { display: none; }
+
+  .auth-pill {
+    display: none;
+  }
+
+  .auth-right {
+    padding: 22px 16px 26px;
   }
 
   .auth-right__heading {
     font-size: 1.7rem;
   }
 
-  .auth-pill {
+  .auth-tabs {
+    margin: 18px 0 18px;
+  }
+}
+
+/* Small phone */
+@media (max-width: 360px) {
+  .auth-page {
+    padding: 0;
+  }
+
+  .auth-card {
+    border-radius: 0;
+    box-shadow: none;
+    min-height: 100vh;
+  }
+
+  .auth-left {
+    min-height: 150px;
+    padding-bottom: 92px;
+  }
+
+  .auth-wave {
     display: none;
+  }
+
+  .auth-right {
+    align-items: flex-start;
+    padding: 20px 14px 24px;
+  }
+
+  .auth-right__heading {
+    font-size: 1.5rem;
+  }
+
+  .auth-tabs__tab {
+    padding: 9px 8px;
+    font-size: 0.82rem;
+  }
+}
+
+/* Phones in landscape: keep the form side by side with a slim brand panel */
+@media (max-height: 520px) and (orientation: landscape) and (max-width: 1024px) {
+  .auth-page {
+    place-items: start center;
+    padding: 12px;
+    overflow-y: auto;
+  }
+
+  .auth-card {
+    grid-template-columns: minmax(0, 0.38fr) minmax(0, 0.62fr);
+    width: 100%;
+    min-height: auto;
+  }
+
+  .auth-left {
+    min-height: auto;
+    padding: 18px 18px 24px;
+  }
+
+  .auth-left__art {
+    display: none;
+  }
+
+  .auth-right {
+    padding: 20px 24px;
+  }
+}
+
+/* Touch screens: larger tap targets, 16px inputs stop iOS from zooming */
+@media (hover: none) and (pointer: coarse) {
+  .auth-field__input {
+    font-size: 16px;
+  }
+
+  .auth-field__toggle {
+    width: 40px;
+    height: 40px;
+    right: 4px;
+  }
+
+  .auth-lang__trigger {
+    padding: 9px 12px;
+  }
+
+  .auth-lang__option {
+    padding: 11px 12px;
+  }
+
+  .auth-link {
+    padding: 6px 0;
   }
 }
