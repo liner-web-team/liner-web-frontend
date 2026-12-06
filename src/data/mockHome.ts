@@ -1,8 +1,9 @@
 // ТЕСТОВЫЕ ДАННЫЕ главного экрана Liner Web Frontend (SCRUM-162, SCRUM-170).
-// Все объекты помечены `isDemo: true` и будут заменены реальными API в SCRUM-273.
+// Все объекты помечены `isDemo: true`. Подсказка: чтобы подключить реальный API (SCRUM-273),
+// достаточно поменять загрузчики в `homeLoaders()` — секции и типы останутся теми же.
 
 import { makeArtwork } from '../utils/artwork'
-import { getRecentlyPlayed, songs } from './mockSongs'
+import { getMostListened, getRecentlyPlayed, songs } from './mockSongs'
 import type { Song } from '../types/music'
 import type {
   DailyMix, FriendActivity, HomeScenario, PopularTrack, SavedTrack, Trend, WaveStation,
@@ -76,6 +77,7 @@ export const homeLoaders = (scenario: HomeScenario) => ({
   dailyMixes: forScenario(scenario, () => dailyMixes),
   wave: forScenario(scenario, () => waveStations),
   popular: forScenario(scenario, () => popular),
+  mostListened: forScenario(scenario, getMostListened),
   mostSaved: forScenario(scenario, () => mostSaved),
   friends: forScenario(scenario, () => friends),
 })

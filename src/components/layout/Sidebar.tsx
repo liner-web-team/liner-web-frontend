@@ -1,5 +1,9 @@
+// Узкая боковая панель как в Liner desktop: логотип, разделы,
+// закреплённые подборки (пока только «Liked songs») и аватар внизу.
+
 import { NavLink } from 'react-router'
 import Icon, { type IconName } from '../ui/Icon'
+import AccountMenu from './AccountMenu'
 
 const items: { to: string; label: string; icon: IconName; end?: boolean }[] = [
   { to: '/', label: 'Home', icon: 'home', end: true },
@@ -27,6 +31,15 @@ export default function Sidebar() {
           </li>
         ))}
       </ul>
+
+      {/* Hint: more pinned playlists can be added here as small cover tiles */}
+      <div className="ln-sidebar__pins">
+        <NavLink to="/library" className="ln-pin ln-pin--liked" data-tooltip="Liked songs" aria-label="Liked songs">
+          <Icon name="heart" size={18} />
+        </NavLink>
+      </div>
+
+      <AccountMenu />
     </nav>
   )
 }

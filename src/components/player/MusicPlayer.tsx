@@ -17,6 +17,13 @@ export default function MusicPlayer() {
               <span className="ln-player__title">{song.title}</span>
               <span className="ln-player__artist">{song.artist}</span>
             </div>
+            <button
+              type="button" className={`ln-icon-btn ln-player__like${p.isSaved(song.id) ? ' is-liked' : ''}`}
+              aria-label={p.isSaved(song.id) ? 'Remove from library' : 'Add to library'}
+              aria-pressed={p.isSaved(song.id)} onClick={() => p.toggleLibrary(song.id)}
+            >
+              <Icon name="heart" size={18} filled={p.isSaved(song.id)} />
+            </button>
           </>
         ) : (
           <span className="ln-player__empty">Pick a song to start</span>

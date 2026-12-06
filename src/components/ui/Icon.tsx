@@ -24,12 +24,21 @@ const paths = {
   users: <><circle cx="9" cy="8" r="3.5" /><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M18 14a6 6 0 0 1 3.5 6" /></>,
   arrowUp: <path d="M12 19V5M6 11l6-6 6 6" />,
   arrowDown: <path d="M12 5v14M6 13l6 6 6-6" />,
+  bookmark: <path d="M6 3h12a1 1 0 0 1 1 1v17l-7-4.5L5 21V4a1 1 0 0 1 1-1z" />,
+  chevronLeft: <path d="M15 5l-7 7 7 7" />,
+  chevronRight: <path d="M9 5l7 7-7 7" />,
+  tune: <><path d="M4 8h9M17 8h3M4 16h3M11 16h9" /><circle cx="15" cy="8" r="2" /><circle cx="9" cy="16" r="2" /></>,
 }
+
+/** Icons drawn filled, like the Fill variants used in Liner desktop section headings. */
+const FILLED: ReadonlySet<IconName> = new Set<IconName>(['play', 'pause', 'flame', 'bookmark', 'heart', 'sparkle'])
 
 export type IconName = keyof typeof paths
 
-export default function Icon({ name, size = 20, ...rest }: { name: IconName; size?: number } & SVGProps<SVGSVGElement>) {
-  const filled = name === 'play' || name === 'pause'
+type Props = { name: IconName; size?: number; /** Override the default fill, e.g. an outline heart for unsaved songs. */ filled?: boolean }
+
+export default function Icon({ name, size = 20, filled: fill, ...rest }: Props & SVGProps<SVGSVGElement>) {
+  const filled = fill ?? FILLED.has(name)
   return (
     <svg
       width={size} height={size} viewBox="0 0 24 24"
