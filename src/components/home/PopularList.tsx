@@ -23,7 +23,8 @@ function TrendMark({ trend }: { trend: Trend }) {
 export default function PopularList({ tracks }: { tracks: PopularTrack[] }) {
   const queue = tracks.map((t) => t.song)
   return (
-    <ol className="ln-panel ln-two-col hm-chart">
+    // Column-first order like desktop «Listening right now»: 1–5 left, 6–10 right
+    <ol className="ln-panel ln-two-col hm-chart" style={{ ['--rows' as string]: Math.ceil(tracks.length / 2) }}>
       {tracks.map((t) => (
         <li key={t.song.id} className="hm-chart__item">
           <span className="hm-chart__rank">{t.rank}</span>

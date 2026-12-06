@@ -10,6 +10,8 @@ import { CardSkeletons, RowSkeletons } from '../ui/Skeleton'
 type Props<T> = {
   id: string
   icon: IconName
+  /** Icon colour, as in Liner desktop (each section has its own colour). */
+  iconColor?: string
   title: string
   subtitle?: string
   load: () => T[]
@@ -21,7 +23,7 @@ type Props<T> = {
 }
 
 export default function HomeSection<T>({
-  id, icon, title, subtitle, load, delayMs = 600, skeleton = 'cards', empty, children,
+  id, icon, iconColor, title, subtitle, load, delayMs = 600, skeleton = 'cards', empty, children,
 }: Props<T>) {
   const q = useMockQuery(load, delayMs)
   const headingId = `h-${id}`
@@ -29,7 +31,10 @@ export default function HomeSection<T>({
   return (
     <section className="ln-section hm-section" aria-labelledby={headingId}>
       <div className="hm-section__head">
-        <h2 id={headingId} className="ln-heading hm-section__title"><Icon name={icon} /> {title}</h2>
+        <h2 id={headingId} className="ln-heading hm-section__title">
+          <Icon name={icon} size={24} className="hm-section__icon" style={iconColor ? { color: iconColor } : undefined} />
+          {title}
+        </h2>
         {subtitle && <p className="hm-section__sub">{subtitle}</p>}
       </div>
       {q.status === 'loading' && (skeleton === 'rows' ? <RowSkeletons count={6} /> : <CardSkeletons count={5} />)}

@@ -18,29 +18,36 @@
 /* Section heading with subtitle */
 .hm-section__head { margin-bottom: 16px; }
 .hm-section__title { margin-bottom: 2px; }
+.hm-section__icon { flex-shrink: 0; }
 .hm-section__sub { margin: 0; color: var(--ln-muted); font-size: 14px; }
 
 /* Extra line on album cards (e.g. save count) */
 .ln-card__meta { display: inline-flex; align-items: center; gap: 4px; color: var(--ln-muted); font-size: 12px; margin-top: 2px; }
 
-/* Daily mixes */
-.hm-mixes { gap: 20px; }
+/* Your Mixes — like DailyMixCard in Liner desktop: 175px cover, gap 28px, text under it */
+.hm-mixes { gap: 28px; }
 .hm .hm-mix {
-  --size: 250px;
-  position: relative; flex: 0 0 var(--size); width: var(--size); aspect-ratio: 1;
-  border: 0; padding: 0; border-radius: 18px; overflow: hidden; text-align: left; color: #fff;
-  scroll-snap-align: start; box-shadow: var(--ln-shadow); transition: transform .15s;
+  --size: 175px;
+  flex: 0 0 var(--size); width: var(--size); display: flex; flex-direction: column;
+  border: 0; padding: 0; background: none; text-align: left; color: var(--ln-ink);
+  scroll-snap-align: start;
 }
-.hm-mix:hover { transform: translateY(-3px); }
-.hm-mix.is-active { outline: 3px solid var(--ln-ink); outline-offset: 2px; }
-.hm-mix__art { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-.hm-mix__shade { position: absolute; inset: 0; background: linear-gradient(to top, rgba(20, 14, 40, .78), rgba(20, 14, 40, 0) 60%); }
-.hm-mix__text { position: absolute; left: 16px; right: 16px; bottom: 14px; display: flex; flex-direction: column; gap: 2px; }
-.hm-mix__title { font-size: 20px; font-weight: 800; letter-spacing: -.01em; }
-.hm-mix__desc { font-size: 13px; opacity: .9; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.hm-mix__count { font-size: 12px; opacity: .7; }
+.hm-mix__cover {
+  position: relative; isolation: isolate; display: block; width: 100%; aspect-ratio: 1;
+  border-radius: 8px; overflow: hidden; margin-bottom: 8px; box-shadow: var(--ln-shadow);
+}
+.hm-mix__art { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: filter .3s; }
+.hm-mix:hover .hm-mix__art { filter: brightness(1.15); }
+.hm-mix.is-active .hm-mix__cover { outline: 3px solid var(--ln-ink); outline-offset: 2px; }
+/* 45° colour wash, like desktop's linear-gradient(45deg, color1, rgba(0,0,0,.2)) */
+.hm-mix__wash { position: absolute; inset: 0; background: linear-gradient(45deg, hsl(var(--mix-hue) 65% 35% / .85) 0%, rgba(0, 0, 0, .2) 100%); }
+.hm-mix__label, .hm-mix__number { position: absolute; color: #fff; line-height: .8; font-stretch: 125%; }
+.hm-mix__label { left: 12px; bottom: 14px; font-size: 34px; font-weight: 800; letter-spacing: -.04em; }
+.hm-mix__number { right: 12px; bottom: 14px; font-size: 52px; font-weight: 600; letter-spacing: -.02em; opacity: .95; }
+.hm-mix__title { font-size: 14px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hm-mix__desc { font-size: 13px; color: var(--ln-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .hm-mix__play {
-  position: absolute; top: 12px; right: 12px; width: 40px; height: 40px; border-radius: 50%;
+  position: absolute; top: 10px; right: 10px; width: 34px; height: 34px; border-radius: 50%;
   display: grid; place-items: center; background: #fff; color: var(--ln-ink);
   opacity: 0; transform: scale(.9); transition: opacity .15s, transform .15s;
 }
@@ -81,7 +88,7 @@
 @keyframes hm-wave { from { transform: scaleY(.15); } to { transform: scaleY(1); } }
 
 /* Popular chart */
-.hm-chart { list-style: none; margin: 0; }
+.hm-chart { list-style: none; margin: 0; grid-auto-flow: column; grid-template-rows: repeat(var(--rows, 5), auto); }
 .hm-chart__item { display: grid; grid-template-columns: 26px 22px minmax(0, 1fr) auto; align-items: center; gap: 6px; min-width: 0; }
 .hm-chart__rank { font-size: 18px; font-weight: 800; text-align: center; font-variant-numeric: tabular-nums; }
 .hm-chart__listeners { color: var(--ln-muted); font-size: 12px; font-variant-numeric: tabular-nums; padding-right: 6px; }
@@ -120,16 +127,16 @@
 
 /* ---------- Responsive (same breakpoints as dashboard.css) ---------- */
 @media (min-width: 1600px) {
-  .hm .hm-mix { --size: 280px; }
+  .hm .hm-mix { --size: 190px; }
 }
 
 @media (max-width: 1024px) {
-  .hm .hm-mix { --size: 220px; }
   .hm-wave__bars { width: 38%; }
 }
 
 @media (max-width: 900px) {
   .hm-header__title { font-size: 28px; }
+  .hm-chart { grid-auto-flow: row; grid-template-rows: none; }
   .hm-wave { padding: 26px; }
   .hm-wave__bars { width: 45%; height: 90px; right: 20px; bottom: 20px; opacity: .35; }
 }
@@ -137,8 +144,10 @@
 @media (max-width: 720px) {
   .hm-header { margin: -4px 0 24px; }
   .hm-header__title { font-size: 24px; }
-  .hm .hm-mix { --size: 190px; border-radius: 16px; }
-  .hm-mix__title { font-size: 17px; }
+  .hm .hm-mix { --size: 150px; }
+  .hm-mixes { gap: 16px; }
+  .hm-mix__label { font-size: 28px; }
+  .hm-mix__number { font-size: 42px; }
   .hm-wave { border-radius: 22px; padding: 22px; min-height: 0; }
   .hm-wave__title { font-size: 26px; }
   .hm-wave__bars { left: 22px; right: 22px; width: auto; top: 22px; bottom: auto; height: 60px; opacity: .25; }
@@ -148,8 +157,8 @@
 @media (max-width: 480px) {
   .hm-header__title { font-size: 22px; }
   .hm-section__sub { font-size: 13px; }
-  .hm .hm-mix { --size: 160px; }
-  .hm-mix__desc { display: none; }
+  .hm .hm-mix { --size: 136px; }
+  .hm-mixes { gap: 12px; }
   .hm-wave__play { width: 100%; justify-content: center; }
   .hm-chart__item { grid-template-columns: 22px 18px minmax(0, 1fr); gap: 4px; }
   .hm-chart__rank { font-size: 15px; }
@@ -159,18 +168,20 @@
 }
 
 @media (max-width: 360px) {
-  .hm .hm-mix { --size: 140px; }
-  .hm-mix__count { display: none; }
+  .hm .hm-mix { --size: 120px; }
+  .hm-mix__label { font-size: 24px; }
+  .hm-mix__number { font-size: 36px; }
 }
 
 /* Touch screens: show play button on mixes, no hover lift */
 @media (hover: none) and (pointer: coarse) {
-  .hm-mix__play { opacity: 1; transform: none; width: 34px; height: 34px; }
-  .hm-mix:hover, .hm-friend:hover { transform: none; }
+  .hm-mix__play { opacity: 1; transform: none; width: 30px; height: 30px; }
+  .hm-friend:hover { transform: none; }
+  .hm-mix:hover .hm-mix__art { filter: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .hm-wave__bars span, .hm-friend__live { animation: none; }
   .hm-wave__bars span { transform: scaleY(.6); }
-  .hm-mix, .hm-friend { transition: none; }
+  .hm-mix__art, .hm-friend { transition: none; }
 }

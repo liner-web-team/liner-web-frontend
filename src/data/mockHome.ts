@@ -2,7 +2,7 @@
 // Все объекты помечены `isDemo: true` и будут заменены реальными API в SCRUM-273.
 
 import { makeArtwork } from '../utils/artwork'
-import { getRecentlyPlayed, songs } from './mockSongs'
+import { getMostListened, getRecentlyPlayed, songs } from './mockSongs'
 import type { Song } from '../types/music'
 import type {
   DailyMix, FriendActivity, HomeScenario, PopularTrack, SavedTrack, Trend, WaveStation,
@@ -76,6 +76,7 @@ export const homeLoaders = (scenario: HomeScenario) => ({
   dailyMixes: forScenario(scenario, () => dailyMixes),
   wave: forScenario(scenario, () => waveStations),
   popular: forScenario(scenario, () => popular),
+  mostListened: forScenario(scenario, getMostListened),
   mostSaved: forScenario(scenario, () => mostSaved),
   friends: forScenario(scenario, () => friends),
 })

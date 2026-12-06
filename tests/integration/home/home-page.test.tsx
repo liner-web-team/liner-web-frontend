@@ -6,8 +6,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import HomePage from '../../../src/pages/HomePage'
 import { PlayerProvider } from '../../../src/providers/player.context'
 
+// Same order and names as Liner desktop; Wave and Friends are web-only (Jira)
 const SECTIONS = [
-  'Recently played', 'Daily mixes', 'Wave', 'Popular on Liner', 'Most saved', 'Friends are listening',
+  'Your Mixes', 'Wave', 'Listening right now', 'Jump back in',
+  'Most listened of all time', 'Most saved', 'Friends are listening',
 ]
 
 function renderHome(url = '/') {
@@ -37,13 +39,15 @@ describe('HomePage', () => {
     vi.restoreAllMocks()
   })
 
-  it('shows all six sections and labels the data as demo', async () => {
+  it('shows all sections in desktop order and labels the data as demo', async () => {
     renderHome()
     await finishLoading()
 
     for (const title of SECTIONS) {
       expect(screen.getByRole('heading', { level: 2, name: title })).toBeInTheDocument()
     }
+    const order = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent?.trim())
+    expect(order.slice(1)).toEqual(SECTIONS)
     expect(screen.getByText('Demo data')).toBeInTheDocument()
   })
 
@@ -77,7 +81,8 @@ describe('HomePage', () => {
     expect(screen.getByText('Nothing played yet')).toBeInTheDocument()
     expect(screen.getByText('No mixes yet')).toBeInTheDocument()
     expect(screen.getByText('Wave isn’t ready yet')).toBeInTheDocument()
-    expect(screen.getByText('The chart is empty')).toBeInTheDocument()
+    expect(screen.getByText('Nothing trending yet')).toBeInTheDocument()
+    expect(screen.getByText('No listening history yet')).toBeInTheDocument()
     expect(screen.getByText('No saved songs yet')).toBeInTheDocument()
     expect(screen.getByText('No friend activity')).toBeInTheDocument()
   })
