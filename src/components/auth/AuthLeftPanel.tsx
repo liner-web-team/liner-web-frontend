@@ -1,20 +1,25 @@
+// Левая часть страницы входа в стиле главного экрана:
+// крупный двухцветный заголовок, точечный узор и «пластинка» с настроениями.
+
 import { LanguageSelect } from './LanguageSelect'
 import { LinerLogo } from './LinerLogo'
-
 
 export function AuthLeftPanel() {
   return (
     <aside className="auth-left">
+      <span className="auth-left__dots" aria-hidden="true" />
+
       <div className="auth-left__top">
         <LinerLogo />
         <LanguageSelect />
-        <h1 className="auth-left__title">Your music, your way</h1>
       </div>
-   
 
       <div className="auth-left__copy">
-      
-      
+        <h1 className="auth-left__title">
+          <span>Your music,</span>{' '}
+          <span className="auth-accent">your way</span>
+        </h1>
+        <p className="auth-left__subtitle">Mixes, Wave and friends — all in one player.</p>
       </div>
 
       <div className="auth-left__art" aria-hidden="true">
