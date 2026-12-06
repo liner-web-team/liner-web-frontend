@@ -6,8 +6,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import HomePage from '../../../src/pages/HomePage'
 import { PlayerProvider } from '../../../src/providers/player.context'
 
+// Same order and names as Liner desktop (Wave hero on top); Friends is an extra web section
 const SECTIONS = [
-  'Recently played', 'Daily mixes', 'Wave', 'Popular on Liner', 'Most saved', 'Friends are listening',
+  'Wave', 'Your Mixes', 'Listening right now', 'Jump back in',
+  'Most listened of all time', 'Most saved', 'Friends are listening',
 ]
 
 function renderHome(url = '/') {
@@ -37,13 +39,15 @@ describe('HomePage', () => {
     vi.restoreAllMocks()
   })
 
-  it('shows all six sections and labels the data as demo', async () => {
+  it('shows all sections in desktop order and labels the data as demo', async () => {
     renderHome()
     await finishLoading()
 
     for (const title of SECTIONS) {
       expect(screen.getByRole('heading', { level: 2, name: title })).toBeInTheDocument()
     }
+    const order = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent?.trim())
+    expect(order).toEqual(SECTIONS)
     expect(screen.getByText('Demo data')).toBeInTheDocument()
   })
 
@@ -61,13 +65,17 @@ describe('HomePage', () => {
     expect(screen.getAllByText('Listening now').length).toBeGreaterThan(0)
   })
 
-  it('switches the Wave mood', async () => {
+  it('switches the Wave mood from the settings button', async () => {
     renderHome()
     await finishLoading()
 
+    expect(screen.getByRole('button', { name: 'Play My Wave' })).toBeInTheDocument()
+    expect(screen.queryByRole('radio', { name: 'Calm' })).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Wave settings' }))
     fireEvent.click(screen.getByRole('radio', { name: 'Calm' }))
     expect(screen.getByRole('radio', { name: 'Calm' })).toHaveAttribute('aria-checked', 'true')
-    expect(screen.getByRole('button', { name: /Start Calm/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Play Calm Wave' })).toBeInTheDocument()
   })
 
   it('shows an empty state in every section for ?demo=empty', async () => {
@@ -77,7 +85,8 @@ describe('HomePage', () => {
     expect(screen.getByText('Nothing played yet')).toBeInTheDocument()
     expect(screen.getByText('No mixes yet')).toBeInTheDocument()
     expect(screen.getByText('Wave isn’t ready yet')).toBeInTheDocument()
-    expect(screen.getByText('The chart is empty')).toBeInTheDocument()
+    expect(screen.getByText('Nothing trending yet')).toBeInTheDocument()
+    expect(screen.getByText('No listening history yet')).toBeInTheDocument()
     expect(screen.getByText('No saved songs yet')).toBeInTheDocument()
     expect(screen.getByText('No friend activity')).toBeInTheDocument()
   })

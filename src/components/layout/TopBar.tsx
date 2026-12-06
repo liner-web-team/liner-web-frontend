@@ -1,6 +1,8 @@
-import { useEffect, useRef, useState } from 'react'
+// Верхняя строка как в Liner desktop: кнопки «назад / вперёд».
+// Заголовок страницы оставлен для экранных дикторов, визуально его заменяют заголовки разделов.
+
 import { useLocation, useNavigate } from 'react-router'
-import { useCurrentUser, useSignOut } from '../../hooks/useAuth'
+import Icon from '../ui/Icon'
 
 const titles: Record<string, string> = {
   '/': 'Home',
@@ -13,44 +15,18 @@ const titles: Record<string, string> = {
 export default function TopBar() {
   const { pathname } = useLocation()
   const navigate = useNavigate()
-  const user = useCurrentUser()
-  const signOut = useSignOut()
-  const [open, setOpen] = useState(false)
-  const ref = useRef<HTMLDivElement>(null)
-  const initial = (user?.name ?? user?.email ?? '?').trim().charAt(0).toUpperCase()
-
-  useEffect(() => {
-    if (!open) return
-    const onMouse = (e: MouseEvent) => { if (!ref.current?.contains(e.target as Node)) setOpen(false) }
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false) }
-    document.addEventListener('mousedown', onMouse)
-    document.addEventListener('keydown', onKey)
-    return () => {
-      document.removeEventListener('mousedown', onMouse)
-      document.removeEventListener('keydown', onKey)
-    }
-  }, [open])
-
-  const go = (to: string) => { setOpen(false); navigate(to) }
 
   return (
     <header className="ln-topbar">
-      <h1 className="ln-topbar__title">{titles[pathname] ?? 'Liner'}</h1>
-      <div className="ln-menu" ref={ref}>
-        <button
-          type="button" className="ln-avatar" aria-label="Account menu"
-          aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((o) => !o)}
-        >
-          {initial}
+      <div className="ln-topbar__nav">
+        <button type="button" className="ln-icon-btn ln-icon-btn--sm" aria-label="Go back" onClick={() => navigate(-1)}>
+          <Icon name="chevronLeft" size={18} />
         </button>
-        {open && (
-          <div className="ln-menu__panel" role="menu">
-            <button type="button" role="menuitem" onClick={() => go('/profile')}>Profile</button>
-            <button type="button" role="menuitem" onClick={() => go('/settings')}>Settings</button>
-            <button type="button" role="menuitem" onClick={() => { setOpen(false); signOut() }}>Sign out</button>
-          </div>
-        )}
+        <button type="button" className="ln-icon-btn ln-icon-btn--sm" aria-label="Go forward" onClick={() => navigate(1)}>
+          <Icon name="chevronRight" size={18} />
+        </button>
       </div>
+      <h1 className="ln-sr">{titles[pathname] ?? 'Liner'}</h1>
     </header>
   )
 }

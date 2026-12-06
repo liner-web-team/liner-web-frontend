@@ -1,4 +1,7 @@
 // Главный экран Liner Web (SCRUM-162). Пока работает на типизированных тестовых данных.
+// Структура как в Liner desktop (tryliner.tech): большой блок «My Wave», затем секции
+// с двухцветными заголовками. Цвета — фиолетовая тема веб-версии.
+// «Friends are listening» — дополнительная секция веб-версии (SCRUM-169).
 // Сценарии для демонстрации: `/?demo=empty` — пустые секции, `/?demo=error` — ошибки.
 
 import { useMemo } from 'react'
@@ -7,7 +10,6 @@ import { useSearchParams } from 'react-router'
 import { homeLoaders, parseHomeScenario } from '../data/mockHome'
 import AlbumCard from '../components/dashboard/AlbumCard'
 import FriendCard from '../components/home/FriendCard'
-import HomeHeader from '../components/home/HomeHeader'
 import HomeSection from '../components/home/HomeSection'
 import MixCard from '../components/home/MixCard'
 import PopularList from '../components/home/PopularList'
@@ -24,11 +26,41 @@ export default function HomePage() {
   return (
     // key: switching ?demo= remounts the sections so they load again
     <div className="hm" key={scenario}>
-      <HomeHeader />
-
+      {/* SCRUM-166 */}
       <HomeSection
-        id="recent" icon="clock" title="Recently played" subtitle="Pick up where you left off"
-        load={load.recentlyPlayed} delayMs={400}
+        id="wave" icon="wave" title="Wave" hideHeading skeleton="hero"
+        load={load.wave} delayMs={300}
+        empty={{ title: 'Wave isn’t ready yet', text: 'It starts working after your first listens.' }}
+      >
+        {(stations) => <WaveHero stations={stations} />}
+      </HomeSection>
+
+      {/* SCRUM-165 */}
+      <HomeSection
+        id="mixes" icon="sparkle" title="Your" accent="Mixes"
+        load={load.dailyMixes} delayMs={400}
+        empty={{ title: 'No mixes yet', text: 'Listen to a few songs and we’ll build mixes for you.' }}
+      >
+        {(mixes) => (
+          <div className="ln-scroller hm-mixes">
+            {mixes.map((m, i) => <MixCard key={m.id} mix={m} index={i} />)}
+          </div>
+        )}
+      </HomeSection>
+
+      {/* SCRUM-167 «Популярно на Liner» = desktop «Listening right now» */}
+      <HomeSection
+        id="popular" icon="flame" title="Listening" accent="right now"
+        load={load.popular} delayMs={600} skeleton="rows"
+        empty={{ title: 'Nothing trending yet', text: 'Check back later for this week’s top tracks.' }}
+      >
+        {(tracks) => <PopularList tracks={tracks} />}
+      </HomeSection>
+
+      {/* SCRUM-164 «Нещодавно прослухані» = desktop «Jump back in» */}
+      <HomeSection
+        id="recent" icon="clock" title="Jump" accent="back in"
+        load={load.recentlyPlayed} delayMs={700}
         empty={{ title: 'Nothing played yet', text: 'Songs you play will show up here.' }}
       >
         {(songs) => (
@@ -38,37 +70,23 @@ export default function HomePage() {
         )}
       </HomeSection>
 
+      {/* desktop «Most listened of all time» */}
       <HomeSection
-        id="mixes" icon="sparkle" title="Daily mixes" subtitle="Made for you, updated every day"
-        load={load.dailyMixes} delayMs={550}
-        empty={{ title: 'No mixes yet', text: 'Listen to a few songs and we’ll build mixes for you.' }}
+        id="most-listened" icon="trophy" title="Most listened" accent="of all time"
+        load={load.mostListened} delayMs={800}
+        empty={{ title: 'No listening history yet', text: 'Your top songs will build up over time.' }}
       >
-        {(mixes) => (
-          <div className="ln-scroller hm-mixes">
-            {mixes.map((m) => <MixCard key={m.id} mix={m} />)}
+        {(songs) => (
+          <div className="ln-scroller">
+            {songs.map((s) => <AlbumCard key={s.id} song={s} queue={songs} />)}
           </div>
         )}
       </HomeSection>
 
+      {/* SCRUM-168 */}
       <HomeSection
-        id="wave" icon="wave" title="Wave" subtitle="Endless music that adapts to you"
-        load={load.wave} delayMs={650}
-        empty={{ title: 'Wave isn’t ready yet', text: 'It starts working after your first listens.' }}
-      >
-        {(stations) => <WaveHero stations={stations} />}
-      </HomeSection>
-
-      <HomeSection
-        id="popular" icon="chart" title="Popular on Liner" subtitle="Top tracks this week"
-        load={load.popular} delayMs={750} skeleton="rows"
-        empty={{ title: 'The chart is empty', text: 'Check back later for this week’s top tracks.' }}
-      >
-        {(tracks) => <PopularList tracks={tracks} />}
-      </HomeSection>
-
-      <HomeSection
-        id="saved" icon="heart" title="Most saved" subtitle="Songs people add to their library the most"
-        load={load.mostSaved} delayMs={850}
+        id="saved" icon="bookmark" title="Most" accent="saved"
+        load={load.mostSaved} delayMs={900}
         empty={{ title: 'No saved songs yet', text: 'Popular saves from the community will appear here.' }}
       >
         {(items) => {
@@ -78,7 +96,7 @@ export default function HomePage() {
               {items.map((i) => (
                 <AlbumCard
                   key={i.song.id} song={i.song} queue={queue}
-                  meta={<><Icon name="heart" size={13} /> {formatCount(i.saveCount)} saves</>}
+                  meta={<><Icon name="bookmark" size={12} /> {formatCount(i.saveCount)} saves</>}
                 />
               ))}
             </div>
@@ -86,9 +104,10 @@ export default function HomePage() {
         }}
       </HomeSection>
 
+      {/* SCRUM-169 */}
       <HomeSection
-        id="friends" icon="users" title="Friends are listening" subtitle="What people you follow play"
-        load={load.friends} delayMs={950}
+        id="friends" icon="users" title="Friends are" accent="listening"
+        load={load.friends} delayMs={1000}
         empty={{ title: 'No friend activity', text: 'Follow friends to see what they’re listening to.' }}
       >
         {(friends) => {

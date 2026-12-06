@@ -1,11 +1,11 @@
-/* Top bar */
-.ln-topbar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 28px; }
-.ln-topbar__title { margin: 0; font-size: 14px; font-weight: 600; color: var(--ln-muted); }
-.ln-topbar .ln-menu__panel { right: 0; }
+/* Top bar — back / forward, like the Liner desktop title bar */
+.ln-topbar { display: flex; align-items: center; margin-bottom: 18px; }
+.ln-topbar__nav { display: flex; gap: 2px; }
 .ln-avatar {
   width: 40px; height: 40px; border-radius: 50%; border: 0; background: var(--ln-ink); color: #fff;
   font-weight: 700; display: grid; place-items: center;
 }
+.ln-app .ln-avatar { color: #fff; } /* .ln-app button would otherwise reset the letter to black */
 .ln-avatar--lg { width: 72px; height: 72px; font-size: 28px; flex-shrink: 0; }
 
 /* Empty / error states */
