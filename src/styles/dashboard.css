@@ -130,7 +130,7 @@
 .ln-setting { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 8px; }
 .ln-setting + .ln-setting { border-top: 1px solid var(--ln-line); }
 .ln-btn { border: 1px solid var(--ln-ink); background: transparent; padding: 9px 16px; border-radius: 999px; display: inline-flex; align-items: center; gap: 8px; }
-.ln-btn--dark { background: var(--ln-ink); color: #fff; }
+.ln-btn--dark, .ln-app .ln-btn--dark { background: var(--ln-ink); color: #fff; } /* .ln-app button would otherwise reset the text to black */
 
 /* Player */
 .ln-player {
