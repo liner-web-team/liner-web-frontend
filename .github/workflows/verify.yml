@@ -43,6 +43,8 @@ jobs:
         run: pnpm lint
 
       - name: Run tests
+        env:
+          VITE_API_URL: https://web-api.notliner.lol
         run: pnpm test
 
       - name: Build production bundle (tsc + vite)
