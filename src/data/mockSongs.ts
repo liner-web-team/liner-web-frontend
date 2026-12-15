@@ -1,6 +1,7 @@
 
 // Тестовый музыкальный каталог Liner Web Frontend.
 // Использует единую модель Song из общего модуля типов.
+// Kогда появится настоящий API, меняется только эта папка
 
 import { makeArtwork } from '../utils/artwork'
 import type { Song } from '../types/music'
@@ -28,8 +29,6 @@ export const songs: Song[] = raw.map((s, i) => ({
   ...s,
   artworkUrl: makeArtwork((i * 37 + 200) % 360, i),
 }))
-
-export const getListeningNow = (): Song[] => songs.slice(0, 10)
 
 export const getRecentlyPlayed = (): Song[] =>
   songs

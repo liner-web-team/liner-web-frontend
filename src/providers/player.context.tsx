@@ -31,18 +31,24 @@ type PlayerState = {
 }
 
 const PlayerContext = createContext<PlayerState | null>(null)
-const LIB_KEY = 'liner.library'
 
-function loadLibrary(): string[] {
+// Hint: each account keeps its own saved songs in this browser.
+const libraryKey = (userId: string | null) => `liner.library:${userId ?? 'guest'}`
+
+// Switching tracks quickly interrupts the previous play() — that is not a broken track.
+const isInterrupted = (e: unknown) => e instanceof DOMException && e.name === 'AbortError'
+
+function loadLibrary(key: string): string[] {
   try {
-    const parsed = JSON.parse(localStorage.getItem(LIB_KEY) ?? '[]')
+    const parsed = JSON.parse(localStorage.getItem(key) ?? '[]')
     return Array.isArray(parsed) ? parsed.filter((x) => typeof x === 'string') : []
   } catch {
     return []
   }
 }
 
-export function PlayerProvider({ children }: { children: ReactNode }) {
+export function PlayerProvider({ children, userId = null }: { children: ReactNode; userId?: string | null }) {
+  const libKey = libraryKey(userId)
   const audioRef = useRef<HTMLAudioElement | null>(null)
 
   const [queue, setQueue] = useState<Song[]>(catalog)
@@ -54,11 +60,11 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const [volume, setVolumeState] = useState(0.8)
   const [shuffle, setShuffle] = useState(false)
   const [repeat, setRepeat] = useState<RepeatMode>('off')
-  const [library, setLibrary] = useState<string[]>(loadLibrary)
+  const [library, setLibrary] = useState<string[]>(() => loadLibrary(libKey))
 
   useEffect(() => {
-    try { localStorage.setItem(LIB_KEY, JSON.stringify(library)) } catch { /* ignore */ }
-  }, [library])
+    try { localStorage.setItem(libKey, JSON.stringify(library)) } catch { /* ignore */ }
+  }, [libKey, library])
 
   const load = useCallback((song: Song) => {
     const audio = audioRef.current
@@ -75,7 +81,8 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     }
     setUnavailable(false)
     audio.src = song.audioUrl
-    audio.play().then(() => setIsPlaying(true)).catch(() => {
+    audio.play().then(() => setIsPlaying(true)).catch((e: unknown) => {
+      if (isInterrupted(e)) return
       setUnavailable(true)
       setIsPlaying(false)
     })
@@ -155,10 +162,15 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
 
   const toggle = useCallback(() => {
     const audio = audioRef.current
-    if (!audio || !currentSong || !currentSong.audioUrl || unavailable) return
-    if (audio.paused) audio.play().then(() => setIsPlaying(true)).catch(() => setUnavailable(true))
-    else { audio.pause(); setIsPlaying(false) }
-  }, [currentSong, unavailable])
+    if (!audio || !currentSong?.audioUrl) return
+    // Hint: after an error, Play tries the same track again
+    if (unavailable) { load(currentSong); return }
+    if (audio.paused) {
+      audio.play().then(() => setIsPlaying(true)).catch((e: unknown) => {
+        if (!isInterrupted(e)) setUnavailable(true)
+      })
+    } else { audio.pause(); setIsPlaying(false) }
+  }, [currentSong, unavailable, load])
 
   const seek = useCallback((seconds: number) => {
     const audio = audioRef.current

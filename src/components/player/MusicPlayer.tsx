@@ -5,7 +5,7 @@ import Icon from '../ui/Icon'
 export default function MusicPlayer() {
   const p = usePlayer()
   const song = p.currentSong
-  const canPlay = Boolean(song?.audioUrl) && !p.unavailable
+  const canPlay = Boolean(song?.audioUrl)
 
   return (
     <aside className="ln-player" aria-label="Music player">
@@ -62,7 +62,7 @@ export default function MusicPlayer() {
           />
           <span className="ln-player__time">{formatTime(p.duration)}</span>
         </div>
-        {song && !canPlay && (
+        {song && (!canPlay || p.unavailable) && (
           <span className="ln-player__note" role="status">Preview unavailable for this track</span>
         )}
       </div>

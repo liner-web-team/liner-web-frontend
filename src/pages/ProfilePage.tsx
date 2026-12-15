@@ -16,7 +16,7 @@ export default function ProfilePage() {
       <div className="ln-panel ln-profile">
         <span className="ln-avatar ln-avatar--lg" aria-hidden="true">{initial}</span>
         <div className="ln-profile__text">
-          <h2 className="ln-profile__name">{user.name ?? 'Account'}</h2>
+          <h2 className="ln-profile__name">{user.name ?? user.email ?? 'Your account'}</h2>
           {user.email && (
             <p className="ln-profile__mail">{user.email}</p>
           )}
@@ -24,7 +24,6 @@ export default function ProfilePage() {
         </div>
         <button type="button" className="ln-btn ln-btn--dark" onClick={signOut}>Sign out</button>
       </div>
-      <p className="ln-note">Local mock account. No backend is connected yet.</p>
     </section>
   )
 }

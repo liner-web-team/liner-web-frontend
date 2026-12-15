@@ -1,27 +1,18 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useRef, useState } from 'react'
+import { useClickOutside } from '../../hooks/useClickOutside'
 import type { Song } from '../../types/music'
 import { usePlayer } from '../../providers/player.context'
 import Icon from '../ui/Icon'
 
-export default function SongMenu({ song }: { song: Song }) {
+/** `queue` — the list Next/Previous move through after "Play now". */
+export default function SongMenu({ song, queue }: { song: Song; queue?: Song[] }) {
   const [open, setOpen] = useState(false)
+  const close = useCallback(() => setOpen(false), [])
   const ref = useRef<HTMLDivElement>(null)
   const { play, isSaved, toggleLibrary } = usePlayer()
   const saved = isSaved(song.id)
 
-  useEffect(() => {
-    if (!open) return
-    const onMouse = (e: MouseEvent) => {
-      if (!ref.current?.contains(e.target as Node)) setOpen(false)
-    }
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false) }
-    document.addEventListener('mousedown', onMouse)
-    document.addEventListener('keydown', onKey)
-    return () => {
-      document.removeEventListener('mousedown', onMouse)
-      document.removeEventListener('keydown', onKey)
-    }
-  }, [open])
+  useClickOutside(ref, open, close)
 
   return (
     <div
@@ -37,7 +28,7 @@ export default function SongMenu({ song }: { song: Song }) {
       </button>
       {open && (
         <div className="ln-menu__panel" role="menu">
-          <button type="button" role="menuitem" onClick={() => { play(song); setOpen(false) }}>Play now</button>
+          <button type="button" role="menuitem" onClick={() => { play(song, queue ?? [song]); setOpen(false) }}>Play now</button>
           <button type="button" role="menuitem" onClick={() => { toggleLibrary(song.id); setOpen(false) }}>
             {saved ? 'Remove from library' : 'Add to library'}
           </button>

@@ -1,10 +1,8 @@
-
 // Точка входа Liner Web Frontend: инициализация React и подключение маршрутизации.
 
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { RouterProvider } from 'react-router'
-
 import { router } from './routes/router'
 import './index.css'
 
