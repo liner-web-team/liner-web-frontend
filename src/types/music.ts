@@ -1,3 +1,5 @@
+//Общие модели музыкального каталога и плеера.
+
 export type Song = {
   id: string
   title: string
@@ -5,8 +7,8 @@ export type Song = {
   album: string
   artworkUrl: string
   durationSec: number
-  /** Optional demo/licensed stream URL. Empty means playback unavailable. */
   audioUrl?: string
+  playbackTrackId?: string
   playCount: number
   lastPlayedAt?: string
   isRecent?: boolean
