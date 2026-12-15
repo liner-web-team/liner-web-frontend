@@ -1,5 +1,4 @@
 import { useState, type FormEvent } from 'react'
-import { useNavigate } from 'react-router'
 import { hasErrors, validateSignIn, type SignInErrors } from './validation'
 import { useAuthStore } from '../../store/auth.store'
 import { Button } from '../ui/Button'
@@ -7,7 +6,6 @@ import { PasswordField } from '../ui/PasswordField'
 import { TextField } from '../ui/TextField'
 
 export function SignInForm() {
-  const navigate = useNavigate()
   const signIn = useAuthStore((state) => state.signIn)
   const status = useAuthStore((state) => state.status)
   const message = useAuthStore((state) => state.message)
@@ -25,10 +23,8 @@ export function SignInForm() {
     setErrors(nextErrors)
     if (hasErrors(nextErrors)) return
 
-    const ok = await signIn({ email, password })
-    if (ok) {
-      window.setTimeout(() => navigate('/'), 700)
-    }
+    // Hint: after a successful sign-in AuthPage opens the home screen
+    await signIn({ email, password })
   }
 
   const loading = status === 'loading'

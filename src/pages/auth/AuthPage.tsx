@@ -1,11 +1,12 @@
 
 import { useEffect } from 'react'
-import { useLocation, useNavigate } from 'react-router'
+import { Navigate, useLocation, useNavigate } from 'react-router'
 
 import { AuthLeftPanel } from '../../components/auth/AuthLeftPanel'
 import { AuthTabs } from '../../components/auth/AuthTabs'
 import { SignInForm } from '../../components/auth/SignInForm'
 import { SignUpForm } from '../../components/auth/SignUpForm'
+import { useIsAuthenticated } from '../../hooks/useAuth'
 import { useAuthStore } from '../../store/auth.store'
 import type { AuthMode } from '../../types/auth'
 import '../../styles/auth.css'
@@ -19,11 +20,14 @@ export function AuthPage() {
   const location = useLocation()
   const navigate = useNavigate()
   const clearFeedback = useAuthStore((state) => state.clearFeedback)
+  const isAuthenticated = useIsAuthenticated()
   const mode = modeFromPath(location.pathname)
 
   useEffect(() => {
     clearFeedback()
   }, [mode, clearFeedback])
+
+  if (isAuthenticated) return <Navigate to="/" replace />
 
   function handleModeChange(next: AuthMode) {
     if (next === mode) return

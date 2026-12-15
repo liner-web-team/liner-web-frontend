@@ -2,6 +2,7 @@
 
 import { Outlet } from 'react-router'
 
+import { useCurrentUser } from '../hooks/useAuth'
 import { PlayerProvider } from '../providers/player.context'
 
 import Sidebar from '../components/layout/Sidebar'
@@ -10,11 +11,13 @@ import MusicPlayer from '../components/player/MusicPlayer'
 import SoundCloudWidgetHost from '../components/player/SoundCloudWidgetHost'
 
 import '../styles/dashboard.css'
-import '../styles/dashboard-extra.css'
 
 export default function DashboardLayout() {
+  const userId = useCurrentUser()?.id ?? null
+
   return (
-    <PlayerProvider>
+    //Изоляция состояния плеера и библиотеки между аккаунтами.
+    <PlayerProvider key={userId ?? 'guest'} userId={userId}>
       <div className="ln-app">
         <Sidebar />
 

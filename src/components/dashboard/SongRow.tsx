@@ -23,7 +23,7 @@ export default function SongRow({ song, queue }: Props) {
         <span className="ln-row__artist">{song.artist}</span>
       </div>
       <span className="ln-row__time">{formatTime(song.durationSec)}</span>
-      <SongMenu song={song} />
+      <SongMenu song={song} queue={queue} />
     </div>
   )
 }

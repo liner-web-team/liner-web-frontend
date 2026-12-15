@@ -9,6 +9,12 @@ export default function MusicPlayer() {
   const song = p.currentSong
   const canPlay = p.canPlay && !p.isLoading
 
+  //Возможность повторной попытки воспроизведения.
+  const canRetry =
+    Boolean(song?.playbackTrackId) &&
+    p.unavailable &&
+    !p.isLoading
+
   return (
     <aside
       className="ln-player"
@@ -82,7 +88,7 @@ export default function MusicPlayer() {
             className="ln-play"
             aria-label={p.isPlaying ? 'Pause' : 'Play'}
             onClick={p.toggle}
-            disabled={!canPlay}
+            disabled={!canPlay && !canRetry}
           >
             <Icon
               name={p.isPlaying ? 'pause' : 'play'}

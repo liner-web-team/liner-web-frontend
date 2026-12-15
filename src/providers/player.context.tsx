@@ -44,13 +44,15 @@ type PlayerState = {
 
 const PlayerContext = createContext<PlayerState | null>(null)
 
-const LIB_KEY = 'liner.library'
+//Формирование отдельного ключа музыкальной библиотеки для каждого аккаунта.
+const libraryKey = (userId: string | null) =>
+  `liner.library:${userId ?? 'guest'}`
 
-//Восстановление локальной музыкальной библиотеки.
-function loadLibrary(): string[] {
+//Восстановление локальной музыкальной библиотеки пользователя.
+function loadLibrary(key: string): string[] {
   try {
     const parsed = JSON.parse(
-      localStorage.getItem(LIB_KEY) ?? '[]',
+      localStorage.getItem(key) ?? '[]',
     )
 
     return Array.isArray(parsed)
@@ -63,9 +65,13 @@ function loadLibrary(): string[] {
 
 export function PlayerProvider({
   children,
+  userId = null,
 }: {
   children: ReactNode
+  userId?: string | null
 }) {
+  const libKey = libraryKey(userId)
+
   const playback = usePlayerStore((state) => state.playback)
 
   const setVolume = usePlayerStore((state) => state.setVolume)
@@ -80,7 +86,9 @@ export function PlayerProvider({
 
   const [repeat, setRepeat] = useState<RepeatMode>('off')
 
-  const [library, setLibrary] = useState<string[]>(loadLibrary)
+  const [library, setLibrary] = useState<string[]>(
+    () => loadLibrary(libKey),
+  )
 
   const isCurrentTrack = Boolean(
     currentSong?.playbackTrackId &&
@@ -122,17 +130,24 @@ export function PlayerProvider({
 
   const volume = playback.volume
 
-  //Сохранение локальной музыкальной библиотеки.
+  //Сохранение локальной музыкальной библиотеки текущего пользователя.
   useEffect(() => {
     try {
       localStorage.setItem(
-        LIB_KEY,
+        libKey,
         JSON.stringify(library),
       )
     } catch {
       //Игнорирование ошибок локального хранилища.
     }
-  }, [library])
+  }, [libKey, library])
+
+  //Отмена устаревших асинхронных операций при уничтожении провайдера.
+  useEffect(() => {
+    return () => {
+      revision.current += 1
+    }
+  }, [])
 
   //Загрузка выбранной композиции через Player Engine.
   const load = useCallback((song: Song) => {
@@ -267,7 +282,7 @@ export function PlayerProvider({
     })
   }, [currentSong, repeat, step])
 
-  //Переключение между воспроизведением и паузой.
+  //Управление воспроизведением, паузой и повторной загрузкой после ошибки.
   const toggle = useCallback(() => {
     const player = usePlayerStore.getState()
 
@@ -275,6 +290,12 @@ export function PlayerProvider({
       !currentSong?.playbackTrackId ||
       player.playback.trackId !== currentSong.playbackTrackId
     ) {
+      return
+    }
+
+    //Повторная загрузка композиции после ошибки воспроизведения.
+    if (player.playback.status === 'error') {
+      load(currentSong)
       return
     }
 
@@ -296,7 +317,7 @@ export function PlayerProvider({
         //Ошибка отображается через состояние Player Engine.
       })
     }
-  }, [currentSong])
+  }, [currentSong, load])
 
   //Перемотка текущей композиции.
   const seek = useCallback((seconds: number) => {
@@ -328,6 +349,7 @@ export function PlayerProvider({
     next,
     prev,
     seek,
+
     setVolume,
 
     toggleShuffle: () => setShuffle((s) => !s),

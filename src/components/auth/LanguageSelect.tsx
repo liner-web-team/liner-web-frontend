@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useCallback, useRef, useState } from 'react'
+import { useClickOutside } from '../../hooks/useClickOutside'
 
 const LANGUAGES = [
   { code: 'en', label: 'English' },
@@ -10,10 +11,14 @@ const LANGUAGES = [
 export function LanguageSelect() {
   const [language, setLanguage] = useState<(typeof LANGUAGES)[number]['code']>('en')
   const [open, setOpen] = useState(false)
+  const close = useCallback(() => setOpen(false), [])
   const current = LANGUAGES.find((item) => item.code === language) ?? LANGUAGES[0]
+  const ref = useRef<HTMLDivElement>(null)
+
+  useClickOutside(ref, open, close)
 
   return (
-    <div className="auth-lang">
+    <div className="auth-lang" ref={ref}>
       <button
         type="button"
         className="auth-lang__trigger"
