@@ -2,6 +2,7 @@
 
 import { describe, expect, it, vi } from 'vitest'
 
+import { HttpError } from '../../../src/api/clients/http-error'
 import { createPlayerEngine } from '../../../src/services/player/player-engine'
 
 import type {
@@ -400,6 +401,123 @@ describe('Player Engine', () => {
       trackId: null,
       status: 'idle',
       error: null,
+    })
+  })
+
+  it('releases the adapter and ignores late events after playback failure', async () => {
+    const { engine, adapter, emit } = createTestEngine()
+
+    await engine.load(trackId)
+    const listener = adapter.subscribe.mock.calls[0]![0]
+
+    emit({ type: 'error', message: 'Widget playback failed' })
+
+    expect(adapter.dispose).toHaveBeenCalledOnce()
+    listener({ type: 'playing' })
+    listener({ type: 'progress', position: 42 })
+    listener({ type: 'ended' })
+
+    expect(engine.getState()).toMatchObject({
+      status: 'error',
+      error: 'Widget playback failed',
+      position: 0,
+    })
+  })
+
+  it('releases the adapter when play rejects', async () => {
+    const { engine, adapter } = createTestEngine()
+    const error = new Error('Playback failed')
+
+    await engine.load(trackId)
+    adapter.play.mockRejectedValueOnce(error)
+
+    await expect(engine.play()).rejects.toBe(error)
+    expect(adapter.dispose).toHaveBeenCalledOnce()
+    expect(engine.getState()).toMatchObject({
+      status: 'error',
+      error: error.message,
+    })
+  })
+
+  it('releases the adapter when loading rejects', async () => {
+    const { engine, adapter } = createTestEngine()
+    const error = new Error('Widget loading failed')
+
+    adapter.load.mockRejectedValueOnce(error)
+
+    await expect(engine.load(trackId)).rejects.toBe(error)
+    expect(adapter.dispose).toHaveBeenCalledOnce()
+    expect(engine.getState()).toMatchObject({
+      status: 'error',
+      error: error.message,
+    })
+  })
+
+  it('ignores a pending adapter load after an adapter error', async () => {
+    const { engine, adapter, emit } = createTestEngine()
+    let finishLoad!: () => void
+
+    adapter.load.mockReturnValueOnce(new Promise<void>((resolve) => {
+      finishLoad = resolve
+    }))
+
+    const loading = engine.load(trackId)
+    await Promise.resolve()
+    expect(adapter.load).toHaveBeenCalledOnce()
+
+    emit({ type: 'error', message: 'Widget playback failed' })
+    finishLoad()
+    await loading
+
+    expect(adapter.dispose).toHaveBeenCalledOnce()
+    expect(adapter.setVolume).not.toHaveBeenCalled()
+    expect(engine.getState()).toMatchObject({
+      status: 'error',
+      error: 'Widget playback failed',
+    })
+  })
+
+  it('plays another track after an adapter error', async () => {
+    const { engine, adapter, emit, adapterFactory, playbackService } = createTestEngine()
+    const next = createTestAdapter()
+    const secondTrackId = 'sc:253730765'
+
+    await engine.load(trackId)
+    emit({ type: 'error', message: 'Widget playback failed' })
+
+    adapterFactory.create.mockReturnValueOnce(next.adapter)
+    playbackService.resolve.mockResolvedValueOnce({ ...response, trackId: secondTrackId })
+
+    await engine.load(secondTrackId)
+    await engine.play()
+    next.emit({ type: 'playing' })
+    emit({ type: 'error', message: 'Late error' })
+
+    expect(adapter.dispose).toHaveBeenCalledOnce()
+    expect(next.adapter.play).toHaveBeenCalledOnce()
+    expect(engine.getState()).toMatchObject({
+      trackId: secondTrackId,
+      status: 'playing',
+      error: null,
+    })
+  })
+
+  it.each([
+    [401, 'Authorization required. Please sign in again.'],
+    [403, 'Access to this track is restricted.'],
+    [404, 'This track is unavailable.'],
+    [429, 'Too many requests. Please try again later.'],
+  ])('publishes the classified HTTP %i error', async (statusCode, message) => {
+    const { engine, playbackService, adapterFactory } = createTestEngine()
+    const error = new HttpError(statusCode, 'HTTP_ERROR', 'Request failed')
+
+    playbackService.resolve.mockRejectedValueOnce(error)
+
+    await expect(engine.load(trackId)).rejects.toBe(error)
+    expect(adapterFactory.create).not.toHaveBeenCalled()
+    expect(engine.getState()).toMatchObject({
+      status: 'error',
+      error: message,
     })
   })
 })

@@ -5,6 +5,7 @@ import type { IPlaybackAdapter } from '../../interfaces/playback-adapter.interfa
 import type { IPlaybackAdapterFactory } from '../../interfaces/playback-adapter-factory.interface'
 import type { IPlayerEngine, PlayerStateListener } from '../../interfaces/player-engine.interface'
 import type { PlayerState } from '../../types/player-state'
+import { getPlaybackErrorMessage } from './playback-error'
 
 interface PlayerEngineDependencies {
   playbackService: IPlaybackService
@@ -53,13 +54,15 @@ export function createPlayerEngine({
     adapter?.dispose()
   }
 
-  //Обработка ошибок воспроизведения.
+  //Обработка ошибок воспроизведения и освобождение ресурсов адаптера.
   function handleError(error: unknown): void {
+    revision++
+
+    releaseAdapter()
+
     updateState({
       status: 'error',
-      error: error instanceof Error
-        ? error.message
-        : 'Playback failed',
+      error: getPlaybackErrorMessage(error),
     })
   }
 
@@ -144,7 +147,6 @@ export function createPlayerEngine({
         return
       }
 
-      releaseAdapter()
       handleError(error)
 
       throw error
@@ -229,7 +231,7 @@ export function createPlayerEngine({
   }
 
   //Освобождение ресурсов механизма воспроизведения.
-    //Сброс воспроизведения с сохранением подписчиков.
+  //Сброс воспроизведения с сохранением подписчиков.
   function reset(): void {
     revision++
 
@@ -244,7 +246,7 @@ export function createPlayerEngine({
 
     listeners.clear()
   }
-    return {
+  return {
     getState: () => state,
     load,
     play,

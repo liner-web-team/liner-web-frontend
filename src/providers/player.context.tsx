@@ -248,6 +248,7 @@ export function PlayerProvider({
 
     if (
       player.playback.trackId === currentSong?.playbackTrackId &&
+      player.playback.status !== 'error' &&
       player.playback.position > 3
     ) {
       player.seek(0)
