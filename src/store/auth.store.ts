@@ -1,11 +1,17 @@
-
 // Хранилище авторизации Liner Web Frontend.
 // Получает сервис авторизации через Dependency Injection.
 
 import { create } from 'zustand'
-import { dependencies } from '../config/dependencies'
+
+import {
+  dependencies,
+  setPlaybackAccessTokenProvider,
+} from '../config/dependencies'
+
 import type { IAuthService } from '../interfaces/auth-service.interface'
+
 import { setAccessTokenProvider } from '../api/clients/http-client'
+
 import type {
   AuthUser,
   AuthSession,
@@ -28,18 +34,27 @@ type AuthState = {
 }
 
 // Фабрика Zustand Store с внедрением сервиса авторизации.
-export function createAuthStore(authService: IAuthService) {
+export function createAuthStore(
+  authService: IAuthService,
+  resetPlayback: () => void = () => {},
+) {
   return create<AuthState>((set) => ({
     user: null,
     session: null,
     status: 'idle',
     message: null,
 
-    setUser: (user) => set({ user, session: null }),
+    // Обновляет пользователя после завершения предыдущей сессии.
+    setUser: (user) => {
+      resetPlayback()
+      set({ user, session: null })
+    },
 
+    // Очищает сообщения авторизации.
     clearFeedback: () =>
       set({ status: 'idle', message: null }),
 
+    // Выполняет вход и обновляет сессию авторизации.
     signIn: async (payload) => {
       set({ status: 'loading', message: null })
 
@@ -53,6 +68,8 @@ export function createAuthStore(authService: IAuthService) {
           })
           return false
         }
+
+        resetPlayback()
 
         set({
           user: result.user,
@@ -71,6 +88,7 @@ export function createAuthStore(authService: IAuthService) {
       }
     },
 
+    // Регистрирует пользователя и обновляет сессию авторизации.
     signUp: async (payload) => {
       set({ status: 'loading', message: null })
 
@@ -84,6 +102,8 @@ export function createAuthStore(authService: IAuthService) {
           })
           return false
         }
+
+        resetPlayback()
 
         set({
           user: result.user,
@@ -102,20 +122,33 @@ export function createAuthStore(authService: IAuthService) {
       }
     },
 
-    signOut: () =>
+    // Завершает воспроизведение и очищает данные авторизации.
+    signOut: () => {
+      resetPlayback()
+
       set({
         user: null,
         session: null,
         status: 'idle',
         message: null,
-      }),
+      })
+    },
   }))
 }
 
 // Создание единственного экземпляра Store для приложения.
-export const useAuthStore = createAuthStore(dependencies.authService)
-
-// Предоставление актуального Access Token для HTTP-клиента.
-setAccessTokenProvider(
-  () => useAuthStore.getState().session?.accessToken ?? null,
+export const useAuthStore = createAuthStore(
+  dependencies.authService,
+  () => dependencies.playerEngine.reset(),
 )
+
+// Предоставляет актуальный Access Token.
+function getAccessToken(): string | null {
+  return useAuthStore.getState().session?.accessToken ?? null
+}
+
+// Предоставление токена для общего HTTP-клиента.
+setAccessTokenProvider(getAccessToken)
+
+// Предоставление токена для отправки статистики прослушивания.
+setPlaybackAccessTokenProvider(getAccessToken)

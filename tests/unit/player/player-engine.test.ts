@@ -11,7 +11,7 @@ import type {
   PlaybackAdapterListener,
 } from '../../../src/interfaces/playback-adapter.interface'
 
-import type { PlaybackResolveResponse } from '../../../src/types/playback-api'
+import type { PlaybackResolveResponse, RecordPlaybackEventRequest } from '../../../src/types/playback-api'
 
 const trackId = 'sc:2080701555'
 
@@ -62,6 +62,7 @@ function createTestEngine() {
   const { adapter, emit } = createTestAdapter()
 
   const playbackService = {
+    recordEvent: vi.fn<(event: RecordPlaybackEventRequest) => Promise<void>>().mockResolvedValue(undefined),
     resolve: vi.fn<(id: string) => Promise<PlaybackResolveResponse>>()
       .mockResolvedValue(response),
   }
@@ -70,9 +71,26 @@ function createTestEngine() {
     create: vi.fn().mockReturnValue(adapter),
   }
 
+  //Управляем временем и идентификаторами без реальных задержек.
+  let time = 0
+  let nextId = 0
+  const onPlaybackEvent = vi.fn<(event: RecordPlaybackEventRequest) => void>()
+
+  function advanceTime(ms: number): void {
+    time += ms
+  }
+
+  function progress(position: number, elapsedMs = 0): void {
+    advanceTime(elapsedMs)
+    emit({ type: 'progress', position })
+  }
+
   const engine = createPlayerEngine({
     playbackService,
     adapterFactory,
+    onPlaybackEvent,
+    now: () => time,
+    createId: () => `test-id-${++nextId}`,
   })
 
   return {
@@ -81,6 +99,9 @@ function createTestEngine() {
     emit,
     playbackService,
     adapterFactory,
+    onPlaybackEvent,
+    advanceTime,
+    progress,
   }
 }
 
@@ -519,5 +540,493 @@ describe('Player Engine', () => {
       status: 'error',
       error: message,
     })
+  })
+})
+
+//Проверки взаимодействия Player Engine и Playback Event Tracker.
+describe('Player Engine playback events', () => {
+  const secondTrackId = 'sc:253730765'
+
+  it('does not record a track that was loaded but never started', async () => {
+    const { engine, progress, onPlaybackEvent } = createTestEngine()
+
+    await engine.load(trackId)
+    await engine.play()
+    progress(0)
+    progress(10, 10_000)
+    engine.reset()
+
+    expect(onPlaybackEvent).not.toHaveBeenCalled()
+  })
+
+  it('does not record an incomplete listen shorter than three seconds', async () => {
+    const { engine, emit, progress, onPlaybackEvent } = createTestEngine()
+
+    await engine.load(trackId)
+    emit({ type: 'playing' })
+    progress(0)
+    progress(2, 2_000)
+    engine.reset()
+
+    expect(onPlaybackEvent).not.toHaveBeenCalled()
+  })
+
+  it('records actual playback time and the supplied metadata exactly once', async () => {
+    const { engine, emit, progress, onPlaybackEvent } = createTestEngine()
+    const trackSnapshot = {
+      id: trackId,
+      title: 'Test track',
+      artists: [{ name: 'Test artist' }],
+      durationMs: 120_000,
+    }
+    const context = { type: 'search' }
+
+    await engine.load(trackId, { trackSnapshot, trackDurationMs: 120_000, context })
+    emit({ type: 'playing' })
+    progress(0)
+    progress(4, 4_000)
+    progress(6, 2_000)
+
+    expect(onPlaybackEvent).not.toHaveBeenCalled()
+
+    engine.reset()
+    engine.reset()
+    engine.dispose()
+
+    expect(onPlaybackEvent).toHaveBeenCalledExactlyOnceWith({
+      playbackSessionId: 'test-id-1',
+      listeningSessionId: 'test-id-2',
+      trackId,
+      trackSnapshot,
+      trackDurationMs: 120_000,
+      playedDurationMs: 6_000,
+      completionRate: 0.05,
+      completed: false,
+      skipped: true,
+      loopCount: 0,
+      hasSeekBackward: false,
+      context,
+    })
+  })
+
+  it('excludes paused time and preserves a session after a short pause', async () => {
+    const { engine, emit, progress, advanceTime, onPlaybackEvent } = createTestEngine()
+
+    await engine.load(trackId)
+    emit({ type: 'playing' })
+    progress(0)
+    progress(4, 4_000)
+
+    emit({ type: 'paused' })
+    progress(4, 60_000)
+    advanceTime(10_000)
+    expect(onPlaybackEvent).not.toHaveBeenCalled()
+
+    emit({ type: 'playing' })
+    progress(4)
+    progress(7, 3_000)
+    engine.reset()
+
+    expect(onPlaybackEvent).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ playedDurationMs: 7_000, loopCount: 0 }),
+    )
+  })
+
+  it('does not count stalls, duplicate progress, or unrealistic position jumps', async () => {
+    const { engine, emit, progress, onPlaybackEvent } = createTestEngine()
+
+    await engine.load(trackId)
+    emit({ type: 'playing' })
+    progress(0)
+    progress(4, 4_000)
+    progress(4, 20_000)
+    progress(4)
+    progress(80, 100)
+    progress(84, 4_000)
+    engine.reset()
+
+    expect(onPlaybackEvent).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ playedDurationMs: 8_000 }),
+    )
+  })
+
+  it('limits credited playback time to the elapsed time', async () => {
+    const { engine, emit, progress, onPlaybackEvent } = createTestEngine()
+
+    await engine.load(trackId)
+    emit({ type: 'playing' })
+    progress(0)
+    progress(3.5, 3_000)
+    engine.reset()
+
+    expect(onPlaybackEvent).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ playedDurationMs: 3_000 }),
+    )
+  })
+
+  it('excludes a forward seek and progress before seek confirmation', async () => {
+    const { engine, emit, progress, adapter, onPlaybackEvent } = createTestEngine()
+
+    await engine.load(trackId)
+    emit({ type: 'duration', duration: 120 })
+    emit({ type: 'playing' })
+    progress(0)
+    progress(4, 4_000)
+
+    engine.seek(80)
+    expect(adapter.seek).toHaveBeenCalledWith(80)
+    progress(60, 100)
+    emit({ type: 'seek', position: 80 })
+    progress(80)
+    progress(83, 3_000)
+    engine.reset()
+
+    expect(onPlaybackEvent).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        playedDurationMs: 7_000,
+        hasSeekBackward: false,
+      }),
+    )
+  })
+
+  it.each(['engine', 'widget'])('records a backward seek from the %s without counting the jump', async (source) => {
+    const { engine, emit, progress, onPlaybackEvent } = createTestEngine()
+
+    await engine.load(trackId)
+    emit({ type: 'playing' })
+    progress(0)
+    progress(8, 8_000)
+
+    if (source === 'engine') {
+      engine.seek(2)
+    }
+    emit({ type: 'seek', position: 2 })
+    progress(2)
+    progress(5, 3_000)
+    engine.reset()
+
+    expect(onPlaybackEvent).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        playedDurationMs: 11_000,
+        hasSeekBackward: true,
+        loopCount: 0,
+      }),
+    )
+  })
+
+  it('uses the duration reported by the active adapter', async () => {
+    const { engine, emit, progress, onPlaybackEvent } = createTestEngine()
+
+    await engine.load(trackId, { trackDurationMs: 100_000 })
+    emit({ type: 'duration', duration: 120 })
+    emit({ type: 'playing' })
+    progress(0)
+    progress(30, 30_000)
+    emit({ type: 'duration', duration: 60 })
+    engine.reset()
+
+    expect(onPlaybackEvent).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        trackDurationMs: 60_000,
+        playedDurationMs: 30_000,
+        completionRate: 0.5,
+        skipped: false,
+      }),
+    )
+  })
+
+  it('does not restart statistics on a duplicate playing notification', async () => {
+    const { engine, emit, progress, onPlaybackEvent } = createTestEngine()
+
+    await engine.load(trackId)
+    emit({ type: 'playing' })
+    progress(0)
+    progress(4, 4_000)
+    emit({ type: 'playing' })
+    progress(7, 3_000)
+    engine.reset()
+
+    expect(onPlaybackEvent).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ playedDurationMs: 7_000, loopCount: 0 }),
+    )
+  })
+
+  it('records natural completion when the session is finalized', async () => {
+    const { engine, emit, progress, onPlaybackEvent } = createTestEngine()
+
+    await engine.load(trackId)
+    emit({ type: 'duration', duration: 10 })
+    emit({ type: 'playing' })
+    progress(0)
+    progress(10, 10_000)
+    emit({ type: 'ended' })
+    emit({ type: 'ended' })
+    engine.reset()
+
+    expect(onPlaybackEvent).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        playedDurationMs: 10_000,
+        completionRate: 1,
+        completed: true,
+        skipped: false,
+        loopCount: 0,
+      }),
+    )
+  })
+
+  it('counts an immediate repeat within the same playback session', async () => {
+    const { engine, emit, progress, onPlaybackEvent } = createTestEngine()
+
+    await engine.load(trackId)
+    emit({ type: 'duration', duration: 10 })
+    emit({ type: 'playing' })
+    progress(0)
+    progress(10, 10_000)
+    emit({ type: 'ended' })
+
+    engine.seek(0)
+    emit({ type: 'seek', position: 0 })
+    emit({ type: 'playing' })
+    progress(0)
+    progress(10, 10_000)
+    emit({ type: 'ended' })
+    engine.reset()
+
+    expect(onPlaybackEvent).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        playedDurationMs: 20_000,
+        completionRate: 1,
+        completed: true,
+        skipped: false,
+        loopCount: 1,
+        hasSeekBackward: false,
+      }),
+    )
+  })
+
+  it('finalizes the old track on switch and ignores its late events', async () => {
+    const { engine, adapter, emit, progress, advanceTime, playbackService, adapterFactory, onPlaybackEvent } = createTestEngine()
+    const next = createTestAdapter()
+
+    await engine.load(trackId)
+    const oldListener = adapter.subscribe.mock.calls[0]![0]
+    emit({ type: 'playing' })
+    progress(0)
+    progress(5, 5_000)
+
+    adapterFactory.create.mockReturnValueOnce(next.adapter)
+    playbackService.resolve.mockResolvedValueOnce({ ...response, trackId: secondTrackId })
+    await engine.load(secondTrackId)
+
+    expect(onPlaybackEvent).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ trackId, playedDurationMs: 5_000 }),
+    )
+
+    next.emit({ type: 'playing' })
+    next.emit({ type: 'progress', position: 0 })
+    advanceTime(4_000)
+    next.emit({ type: 'progress', position: 4 })
+    oldListener({ type: 'seek', position: 0 })
+    oldListener({ type: 'progress', position: 100 })
+    oldListener({ type: 'ended' })
+    oldListener({ type: 'error', message: 'Late error' })
+
+    expect(engine.getState()).toMatchObject({
+      trackId: secondTrackId,
+      status: 'playing',
+      position: 4,
+    })
+
+    engine.reset()
+
+    expect(onPlaybackEvent).toHaveBeenCalledTimes(2)
+    const first = onPlaybackEvent.mock.calls[0]![0]
+    const second = onPlaybackEvent.mock.calls[1]![0]
+
+    expect(second).toMatchObject({
+      trackId: secondTrackId,
+      playedDurationMs: 4_000,
+      listeningSessionId: first.listeningSessionId,
+      completed: false,
+      hasSeekBackward: false,
+    })
+    expect(second.playbackSessionId).not.toBe(first.playbackSessionId)
+  })
+
+  it('starts a new listening session after a long pause', async () => {
+    const { engine, emit, progress, advanceTime, onPlaybackEvent } = createTestEngine()
+
+    await engine.load(trackId)
+    emit({ type: 'playing' })
+    progress(0)
+    progress(4, 4_000)
+    emit({ type: 'paused' })
+
+    advanceTime(30 * 60 * 1000)
+    emit({ type: 'playing' })
+    progress(4)
+    progress(8, 4_000)
+    engine.reset()
+
+    expect(onPlaybackEvent).toHaveBeenCalledTimes(2)
+    const first = onPlaybackEvent.mock.calls[0]![0]
+    const second = onPlaybackEvent.mock.calls[1]![0]
+
+    expect(first.playedDurationMs).toBe(4_000)
+    expect(second.playedDurationMs).toBe(4_000)
+    expect(second.playbackSessionId).not.toBe(first.playbackSessionId)
+    expect(second.listeningSessionId).not.toBe(first.listeningSessionId)
+  })
+
+  it('isolates listening sessions across player resets', async () => {
+    const { engine, adapterFactory, emit, progress, advanceTime, onPlaybackEvent } = createTestEngine()
+    const next = createTestAdapter()
+
+    await engine.load(trackId)
+    emit({ type: 'playing' })
+    progress(0)
+    progress(4, 4_000)
+    engine.reset()
+
+    adapterFactory.create.mockReturnValueOnce(next.adapter)
+    await engine.load(trackId)
+    next.emit({ type: 'playing' })
+    next.emit({ type: 'progress', position: 0 })
+    advanceTime(4_000)
+    next.emit({ type: 'progress', position: 4 })
+    engine.reset()
+
+    expect(onPlaybackEvent).toHaveBeenCalledTimes(2)
+    const first = onPlaybackEvent.mock.calls[0]![0]
+    const second = onPlaybackEvent.mock.calls[1]![0]
+
+    expect(second.playbackSessionId).not.toBe(first.playbackSessionId)
+    expect(second.listeningSessionId).not.toBe(first.listeningSessionId)
+    expect(second.playedDurationMs).toBe(4_000)
+  })
+
+  it('finalizes measured playback once after an adapter error', async () => {
+    const { engine, adapter, emit, progress, onPlaybackEvent } = createTestEngine()
+
+    await engine.load(trackId)
+    const listener = adapter.subscribe.mock.calls[0]![0]
+    emit({ type: 'playing' })
+    progress(0)
+    progress(5, 5_000)
+    emit({ type: 'error', message: 'Widget playback failed' })
+
+    listener({ type: 'ended' })
+    engine.reset()
+
+    expect(onPlaybackEvent).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        trackId,
+        playedDurationMs: 5_000,
+        completed: false,
+        skipped: true,
+      }),
+    )
+    expect(adapter.dispose).toHaveBeenCalledOnce()
+  })
+
+  it('does not interrupt the next track if the statistics callback throws', async () => {
+    const { engine, emit, progress, playbackService, adapterFactory, onPlaybackEvent } = createTestEngine()
+    const next = createTestAdapter()
+
+    onPlaybackEvent.mockImplementationOnce(() => {
+      throw new Error('Statistics delivery failed')
+    })
+
+    await engine.load(trackId)
+    emit({ type: 'playing' })
+    progress(0)
+    progress(4, 4_000)
+
+    adapterFactory.create.mockReturnValueOnce(next.adapter)
+    playbackService.resolve.mockResolvedValueOnce({ ...response, trackId: secondTrackId })
+
+    await engine.load(secondTrackId)
+    await engine.play()
+    next.emit({ type: 'playing' })
+
+    expect(onPlaybackEvent).toHaveBeenCalledOnce()
+    expect(next.adapter.play).toHaveBeenCalledOnce()
+    expect(engine.getState()).toMatchObject({
+      trackId: secondTrackId,
+      status: 'playing',
+      error: null,
+    })
+  })
+})
+
+describe('Player Engine final track', () => {
+  it('finalizes an ended track without resetting playback state', async () => {
+    const { engine, adapter, emit, progress, onPlaybackEvent } = createTestEngine()
+    await engine.load(trackId)
+    emit({ type: 'playing' })
+    progress(0)
+    progress(5, 5_000)
+    emit({ type: 'ended' })
+    const endedState = engine.getState()
+
+    engine.finishPlaybackSession()
+
+    expect(onPlaybackEvent).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ trackId, playedDurationMs: 5_000, completed: true, skipped: false, loopCount: 0 }),
+    )
+    expect(engine.getState()).toEqual(endedState)
+    expect(adapter.dispose).not.toHaveBeenCalled()
+  })
+
+  it('does not duplicate a finalized event on repeated calls or reset', async () => {
+    const { engine, emit, progress, onPlaybackEvent } = createTestEngine()
+    await engine.load(trackId)
+    emit({ type: 'playing' })
+    progress(0)
+    progress(5, 5_000)
+    emit({ type: 'ended' })
+    engine.finishPlaybackSession()
+    engine.finishPlaybackSession()
+    engine.reset()
+    expect(onPlaybackEvent).toHaveBeenCalledOnce()
+  })
+
+  it('starts a new playback session when a finalized track is replayed', async () => {
+    const { engine, emit, progress, onPlaybackEvent } = createTestEngine()
+    await engine.load(trackId)
+    emit({ type: 'playing' })
+    progress(0)
+    progress(5, 5_000)
+    emit({ type: 'ended' })
+    engine.finishPlaybackSession()
+
+    await engine.play()
+    emit({ type: 'playing' })
+    progress(0)
+    progress(4, 4_000)
+    emit({ type: 'ended' })
+    engine.finishPlaybackSession()
+
+    expect(onPlaybackEvent).toHaveBeenCalledTimes(2)
+    const first = onPlaybackEvent.mock.calls[0]![0]
+    const second = onPlaybackEvent.mock.calls[1]![0]
+    expect(second.playbackSessionId).not.toBe(first.playbackSessionId)
+    expect(second).toMatchObject({ playedDurationMs: 4_000, completed: true, loopCount: 0 })
+  })
+
+  it('does not finalize an active track prematurely', async () => {
+    const { engine, emit, progress, onPlaybackEvent } = createTestEngine()
+    await engine.load(trackId)
+    emit({ type: 'playing' })
+    progress(0)
+    progress(4, 4_000)
+    engine.finishPlaybackSession()
+    expect(onPlaybackEvent).not.toHaveBeenCalled()
+    progress(8, 4_000)
+    emit({ type: 'ended' })
+    engine.finishPlaybackSession()
+    expect(onPlaybackEvent).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ playedDurationMs: 8_000, completed: true }),
+    )
   })
 })
