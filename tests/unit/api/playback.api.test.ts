@@ -8,9 +8,9 @@ import {
   setAccessTokenProvider,
 } from '../../../src/api/clients/http-client'
 
-import { resolvePlayback } from '../../../src/api/endpoints/playback.api'
+import { resolvePlayback, recordPlaybackEvent } from '../../../src/api/endpoints/playback.api'
 
-import type { PlaybackResolveResponse } from '../../../src/types/playback-api'
+import type { PlaybackResolveResponse, RecordPlaybackEventRequest } from '../../../src/types/playback-api'
 
 const originalAdapter = httpClient.defaults.adapter
 
@@ -101,5 +101,69 @@ describe('Playback API', () => {
       code: error.code,
       message: error.message,
     })
+  })
+
+  const event: RecordPlaybackEventRequest = {
+    playbackSessionId: 'playback-session-1',
+    listeningSessionId: 'listening-session-1',
+    trackId: 'sc:2080701555',
+    playedDurationMs: 60000,
+    completionRate: 0.5,
+  }
+
+  it('posts playback events with JWT and accepts HTTP 204', async () => {
+    setAccessTokenProvider(() => 'test-token')
+    httpClient.defaults.adapter = async (config) => {
+      expect(config.method).toBe('post')
+      expect(config.url).toBe('/v1/me/playback/events')
+      expect(config.headers.get('Authorization')).toBe('Bearer test-token')
+      expect(JSON.parse(config.data)).toEqual(event)
+      return { data: '', status: 204, statusText: 'No Content', headers: new AxiosHeaders(), config }
+    }
+    await expect(recordPlaybackEvent(event)).resolves.toBeUndefined()
+  })
+
+  it('normalizes playback event conflict errors', async () => {
+    httpClient.defaults.adapter = async (config) => {
+      throw new AxiosError('Conflict', 'ERR_BAD_REQUEST', config, undefined, {
+        data: { statusCode: 409, code: 'PLAYBACK_EVENT_CONFLICT', message: 'Conflict' },
+        status: 409, statusText: 'Conflict', headers: new AxiosHeaders(), config,
+      })
+    }
+    await expect(recordPlaybackEvent(event)).rejects.toMatchObject({
+      name: 'HttpError', statusCode: 409, code: 'PLAYBACK_EVENT_CONFLICT',
+    })
+  })
+  // Проверяет сохранение JWT при смене аккаунта до отправки запроса.
+  it('preserves the previous account token after account switch', async () => {
+    let token = 'previous-token'
+    setAccessTokenProvider(() => token)
+    httpClient.defaults.adapter = async (config) => {
+      expect(config.headers.get('Authorization')).toBe('Bearer previous-token')
+      return { data: '', status: 204, statusText: 'No Content', headers: new AxiosHeaders(), config }
+    }
+    const request = recordPlaybackEvent(event, token)
+    token = 'new-token'
+    await expect(request).resolves.toBeUndefined()
+  })
+
+  // Проверяет отсутствие повторной отправки с JWT другого аккаунта.
+  it('does not retry unauthorized playback events with a new token', async () => {
+    let token = 'previous-token'
+    let calls = 0
+    setAccessTokenProvider(() => token)
+    httpClient.defaults.adapter = async (config) => {
+      calls += 1
+      expect(config.headers.get('Authorization')).toBe('Bearer previous-token')
+      token = 'new-token'
+      throw new AxiosError('Unauthorized', 'ERR_BAD_REQUEST', config, undefined, {
+        data: { statusCode: 401, code: 'UNAUTHORIZED', message: 'Unauthorized' },
+        status: 401, statusText: 'Unauthorized', headers: new AxiosHeaders(), config,
+      })
+    }
+    await expect(recordPlaybackEvent(event, token)).rejects.toMatchObject({
+      name: 'HttpError', statusCode: 401, code: 'UNAUTHORIZED',
+    })
+    expect(calls).toBe(1)
   })
 })

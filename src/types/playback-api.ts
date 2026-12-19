@@ -21,3 +21,47 @@ export interface PlaybackResolveResponse {
   trackId: string
   playback: AudioPlayback | EmbedPlayback
 }
+
+// Снимок метаданных композиции на момент прослушивания.
+export interface PlaybackTrackSnapshot {
+  id: string
+  title: string
+  artists: {
+    id?: string
+    name: string
+  }[]
+  album?: {
+    id: string
+    title: string
+  }
+  durationMs?: number
+  cover?: {
+    url: string
+    width: number
+    height: number
+    fallbackUrl?: string
+  }
+  explicit?: boolean
+}
+
+// Контекст, из которого запущена композиция.
+export interface PlaybackContext {
+  type: string
+  id?: string
+}
+
+// Контракт отправки события прослушивания в Web Backend.
+export interface RecordPlaybackEventRequest {
+  playbackSessionId: string
+  listeningSessionId: string
+  trackId: string
+  trackSnapshot?: PlaybackTrackSnapshot
+  playedDurationMs: number
+  trackDurationMs?: number
+  completionRate: number
+  completed?: boolean
+  skipped?: boolean
+  loopCount?: number
+  hasSeekBackward?: boolean
+  context?: PlaybackContext
+}

@@ -1,4 +1,6 @@
-//Общие модели музыкального каталога и плеера.
+// Общие модели музыкального каталога и плеера.
+
+import type { PlaybackTrackSnapshot } from './playback-api'
 
 export type Song = {
   id: string
@@ -9,6 +11,7 @@ export type Song = {
   durationSec: number
   audioUrl?: string
   playbackTrackId?: string
+  trackSnapshot?: PlaybackTrackSnapshot
   playCount: number
   lastPlayedAt?: string
   isRecent?: boolean

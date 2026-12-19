@@ -3,15 +3,21 @@
 import type { IPlaybackService } from '../../interfaces/playback-service.interface'
 import type { IPlaybackAdapter } from '../../interfaces/playback-adapter.interface'
 import type { IPlaybackAdapterFactory } from '../../interfaces/playback-adapter-factory.interface'
-import type { IPlayerEngine, PlayerStateListener } from '../../interfaces/player-engine.interface'
+import type { IPlayerEngine, PlaybackLoadOptions, PlayerStateListener } from '../../interfaces/player-engine.interface'
 import type { PlayerState } from '../../types/player-state'
+import type { RecordPlaybackEventRequest } from '../../types/playback-api'
+import { PlaybackEventTracker } from './playback-event-tracker'
 import { getPlaybackErrorMessage } from './playback-error'
 
 interface PlayerEngineDependencies {
   playbackService: IPlaybackService
   adapterFactory: IPlaybackAdapterFactory
+  onPlaybackEvent?: (event: RecordPlaybackEventRequest) => void
+  now?: () => number
+  createId?: () => string
 }
 
+// Создаёт начальное состояние плеера.
 function createInitialState(volume = 1): PlayerState {
   return {
     trackId: null,
@@ -23,15 +29,77 @@ function createInitialState(volume = 1): PlayerState {
   }
 }
 
+// Создаёт механизм воспроизведения и сбора статистики.
 export function createPlayerEngine({
   playbackService,
   adapterFactory,
+  onPlaybackEvent,
+  now = () => performance.now(),
+  createId = () => crypto.randomUUID(),
 }: PlayerEngineDependencies): IPlayerEngine {
   let state = createInitialState()
 
   let activeAdapter: IPlaybackAdapter | null = null
   let unsubscribeAdapter: (() => void) | null = null
   let revision = 0
+
+  const tracker = new PlaybackEventTracker({ now, createId })
+  let loadOptions: PlaybackLoadOptions = {}
+  let sample: { position: number; time: number } | null = null
+  let pendingSeek = false
+  let pausedAt: number | null = null
+
+  // Завершает сбор статистики, не прерывая воспроизведение при ошибке.
+  function finishTracking(): void {
+    sample = null
+    pendingSeek = false
+    pausedAt = null
+    try {
+      const event = tracker.finish()
+      if (event) onPlaybackEvent?.(event)
+    } catch {
+      tracker.reset()
+    }
+  }
+
+  // Начинает учёт только после подтверждения воспроизведения адаптером.
+  function startTracking(): void {
+    try {
+      if (pausedAt !== null && now() - pausedAt >= 30 * 60 * 1000) {
+        finishTracking()
+      }
+      if (!tracker.hasActiveSession() && state.trackId) {
+        tracker.start({
+          ...loadOptions,
+          trackId: state.trackId,
+          ...(state.duration > 0 && { trackDurationMs: state.duration * 1000 }),
+        })
+      } else if (state.status === 'ended') {
+        tracker.incrementLoopCount()
+      }
+      pausedAt = null
+      sample = null
+    } catch {
+      tracker.reset()
+    }
+  }
+
+  // Учитывает продвижение позиции, ограниченное прошедшим временем.
+  function trackProgress(position: number): void {
+    if (state.status !== 'playing' || pendingSeek || !Number.isFinite(position)) {
+      sample = null
+      return
+    }
+    const time = now()
+    if (sample) {
+      const elapsed = time - sample.time
+      const advanced = (position - sample.position) * 1000
+      if (elapsed > 0 && advanced > 0 && advanced <= elapsed + 1000) {
+        tracker.addPlayedDuration(Math.min(advanced, elapsed))
+      }
+    }
+    sample = { position, time }
+  }
 
   const listeners = new Set<PlayerStateListener>()
 
@@ -58,6 +126,7 @@ export function createPlayerEngine({
   function handleError(error: unknown): void {
     revision++
 
+    finishTracking()
     releaseAdapter()
 
     updateState({
@@ -75,6 +144,7 @@ export function createPlayerEngine({
 
       switch (event.type) {
         case 'playing':
+          if (state.status !== 'playing') startTracking()
           updateState({
             status: 'playing',
             error: null,
@@ -82,18 +152,33 @@ export function createPlayerEngine({
           break
 
         case 'paused':
+          sample = null
+          pausedAt = now()
           updateState({ status: 'paused' })
           break
 
         case 'progress':
+          trackProgress(event.position)
+          updateState({ position: event.position })
+          break
+
+        case 'seek':
+          if (event.position < state.position && state.status !== 'ended') {
+            tracker.markSeekBackward()
+          }
+          pendingSeek = false
+          sample = null
           updateState({ position: event.position })
           break
 
         case 'duration':
+          tracker.updateTrackDuration(event.duration * 1000)
           updateState({ duration: event.duration })
           break
 
         case 'ended':
+          sample = null
+          tracker.markCompleted()
           updateState({ status: 'ended' })
           break
 
@@ -105,9 +190,11 @@ export function createPlayerEngine({
   }
 
   //Получение источника и загрузка композиции.
-  async function load(trackId: string): Promise<void> {
+  async function load(trackId: string, options: PlaybackLoadOptions = {}): Promise<void> {
     const currentRevision = ++revision
 
+    finishTracking()
+    loadOptions = options
     releaseAdapter()
 
     updateState({
@@ -203,6 +290,11 @@ export function createPlayerEngine({
         : position,
     )
 
+    if (nextPosition < state.position && state.status !== 'ended') {
+      tracker.markSeekBackward()
+    }
+    sample = null
+    pendingSeek = true
     activeAdapter.seek(nextPosition)
   }
 
@@ -230,13 +322,22 @@ export function createPlayerEngine({
     }
   }
 
-  //Освобождение ресурсов механизма воспроизведения.
+  // Завершает статистику последнего трека без изменения состояния плеера.
+  function finishPlaybackSession(): void {
+    if (state.status === 'ended') {
+      finishTracking()
+    }
+  }
+
   //Сброс воспроизведения с сохранением подписчиков.
   function reset(): void {
     revision++
 
+    finishTracking()
     releaseAdapter()
 
+    tracker.reset()
+    loadOptions = {}
     updateState(createInitialState(state.volume))
   }
 
@@ -247,6 +348,7 @@ export function createPlayerEngine({
     listeners.clear()
   }
   return {
+    // Возвращает текущее состояние плеера.
     getState: () => state,
     load,
     play,
@@ -254,6 +356,7 @@ export function createPlayerEngine({
     seek,
     setVolume,
     subscribe,
+    finishPlaybackSession,
     reset,
     dispose,
   }

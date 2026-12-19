@@ -41,6 +41,14 @@ describe('Catalog Track Mapper', () => {
       artworkUrl: 'https://example.com/cover.jpg',
       durationSec: 123.533,
       playbackTrackId: track.id,
+      trackSnapshot: {
+        id: track.id,
+        title: track.title,
+        artists: track.artists,
+        album: track.album,
+        durationMs: track.durationMs,
+        cover: track.cover,
+      },
       playCount: 0,
     })
   })
@@ -112,4 +120,35 @@ describe('Catalog Track Mapper', () => {
   it('returns an empty array for empty search results', () => {
     expect(mapCatalogTracksToSongs([])).toEqual([])
   })
+
+  it('preserves separate artists in the snapshot', () => {
+    const artists = [{ id: 'a', name: 'One' }, { id: 'b', name: 'Two' }]
+    expect(mapCatalogTrackToSong({ ...track, artists }).trackSnapshot?.artists)
+      .toEqual(artists)
+  })
+
+  it('preserves explicit false', () => {
+    expect(mapCatalogTrackToSong({ ...track, explicit: false }).trackSnapshot?.explicit)
+      .toBe(false)
+  })
+
+  it('omits a cover without dimensions but preserves artwork', () => {
+    const result = mapCatalogTrackToSong({ ...track, cover: { url: 'https://example.com/art.jpg' } })
+    expect(result.trackSnapshot).not.toHaveProperty('cover')
+    expect(result.artworkUrl).toBe('https://example.com/art.jpg')
+  })
+
+  it('omits an unknown duration from the snapshot', () => {
+    expect(mapCatalogTrackToSong({ ...track, durationMs: 0 }).trackSnapshot)
+      .not.toHaveProperty('durationMs')
+  })
+
+  it('creates independent snapshot metadata', () => {
+    const result = mapCatalogTrackToSong(track)
+    expect(result.trackSnapshot?.artists === track.artists).toBe(false)
+    expect(result.trackSnapshot?.artists[0] === track.artists[0]).toBe(false)
+    expect(result.trackSnapshot?.album === track.album).toBe(false)
+    expect(result.trackSnapshot?.cover === track.cover).toBe(false)
+  })
+
 })

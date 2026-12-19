@@ -164,7 +164,17 @@ export function PlayerProvider({
 
     const trackId = song.playbackTrackId
 
-    void player.load(trackId)
+    // Передаёт сохранённые метаданные и известную длительность в Engine.
+    const trackDurationMs = Math.round(song.durationSec * 1000)
+
+    void player.load(trackId, {
+      ...(song.trackSnapshot !== undefined && {
+        trackSnapshot: song.trackSnapshot,
+      }),
+      ...(Number.isFinite(trackDurationMs) && trackDurationMs > 0 && {
+        trackDurationMs,
+      }),
+    })
       .then(async () => {
         const currentPlayback =
           usePlayerStore.getState().playback
@@ -202,6 +212,10 @@ export function PlayerProvider({
     auto = false,
   ) => {
     if (!currentSong || queue.length === 0) {
+      if (auto) {
+        usePlayerStore.getState().finishPlaybackSession()
+      }
+
       return
     }
 
@@ -220,6 +234,8 @@ export function PlayerProvider({
 
       if (nextIdx >= queue.length) {
         if (auto && repeat === 'off') {
+          // Завершает статистику, когда очередь закончилась.
+          usePlayerStore.getState().finishPlaybackSession()
           return
         }
 
@@ -235,6 +251,8 @@ export function PlayerProvider({
 
     if (nextSong) {
       load(nextSong)
+    } else if (auto) {
+      usePlayerStore.getState().finishPlaybackSession()
     }
   }, [currentSong, queue, shuffle, repeat, load])
 

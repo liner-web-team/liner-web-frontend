@@ -69,8 +69,11 @@ export function createSoundCloudWidgetAdapter({
     })
   }
 
-  //Преобразование позиции воспроизведения в секунды.
-  function handleProgress(event: unknown): void {
+  // Преобразует позицию композиции в секунды и передаёт событие.
+  function handlePosition(
+    event: unknown,
+    type: 'progress' | 'seek',
+  ): void {
     if (
       typeof event !== 'object' ||
       event === null ||
@@ -90,7 +93,7 @@ export function createSoundCloudWidgetAdapter({
     }
 
     emit({
-      type: 'progress',
+      type,
       position: position / 1000,
     })
   }
@@ -197,9 +200,13 @@ export function createSoundCloudWidgetAdapter({
             emit({ type: 'ended' })
           })
 
-          bind(events.PLAY_PROGRESS, handleProgress)
+          bind(events.PLAY_PROGRESS, (event) => {
+            handlePosition(event, 'progress')
+          })
 
-          bind(events.SEEK, handleProgress)
+          bind(events.SEEK, (event) => {
+            handlePosition(event, 'seek')
+          })
 
           bind(events.ERROR, () => {
             const message = 'SoundCloud Widget playback failed'

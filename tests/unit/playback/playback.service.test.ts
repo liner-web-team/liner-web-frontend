@@ -6,7 +6,7 @@ import * as playbackApi from '../../../src/api/endpoints/playback.api'
 import { HttpError } from '../../../src/api/clients/http-error'
 import { playbackService } from '../../../src/services/playback/playback.service'
 
-import type { PlaybackResolveResponse } from '../../../src/types/playback-api'
+import type { PlaybackResolveResponse, RecordPlaybackEventRequest } from '../../../src/types/playback-api'
 
 vi.mock('../../../src/api/endpoints/playback.api')
 
@@ -81,5 +81,25 @@ describe('Playback Service', () => {
     await expect(
       playbackService.resolve('B_HSa1dEL9s'),
     ).rejects.toBe(error)
+  })
+
+  const event: RecordPlaybackEventRequest = {
+    playbackSessionId: 'playback-session-1',
+    listeningSessionId: 'listening-session-1',
+    trackId: 'sc:2080701555',
+    playedDurationMs: 60000,
+    completionRate: 0.5,
+  }
+
+  it('delegates playback event recording to the API', async () => {
+    vi.mocked(playbackApi.recordPlaybackEvent).mockResolvedValue(undefined)
+    await expect(playbackService.recordEvent(event)).resolves.toBeUndefined()
+    expect(playbackApi.recordPlaybackEvent).toHaveBeenCalledExactlyOnceWith(event)
+  })
+
+  it('propagates playback event recording errors', async () => {
+    const error = new HttpError(409, 'PLAYBACK_EVENT_CONFLICT', 'Conflict')
+    vi.mocked(playbackApi.recordPlaybackEvent).mockRejectedValue(error)
+    await expect(playbackService.recordEvent(event)).rejects.toBe(error)
   })
 })

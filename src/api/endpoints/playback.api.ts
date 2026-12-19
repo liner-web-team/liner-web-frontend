@@ -1,9 +1,13 @@
-//HTTP-запросы для получения источника воспроизведения.
+// HTTP-запросы для взаимодействия с Playback API.
 
 import { httpClient } from '../clients/http-client'
 
-import type { PlaybackResolveResponse } from '../../types/playback-api'
+import type {
+  PlaybackResolveResponse,
+  RecordPlaybackEventRequest,
+} from '../../types/playback-api'
 
+// Получает источник воспроизведения композиции.
 export async function resolvePlayback(
   trackId: string,
 ): Promise<PlaybackResolveResponse> {
@@ -12,4 +16,22 @@ export async function resolvePlayback(
   )
 
   return response.data
+}
+
+// Отправляет статистику с токеном соответствующей сессии авторизации.
+export async function recordPlaybackEvent(
+  event: RecordPlaybackEventRequest,
+  accessToken?: string,
+): Promise<void> {
+  await httpClient.post<void>(
+    '/v1/me/playback/events',
+    event,
+    {
+      ...(accessToken && {
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+        },
+      }),
+    },
+  )
 }

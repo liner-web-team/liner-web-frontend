@@ -207,7 +207,7 @@ describe('SoundCloud Widget Adapter', () => {
     })
   })
 
-  it('converts playback progress to seconds', async () => {
+  it('converts playback progress and seek positions to seconds', async () => {
     const { emit, listener, loadReady } = createTestAdapter()
 
     await loadReady()
@@ -226,7 +226,7 @@ describe('SoundCloud Widget Adapter', () => {
     })
 
     expect(listener).toHaveBeenCalledWith({
-      type: 'progress',
+      type: 'seek',
       position: 60,
     })
   })
