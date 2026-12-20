@@ -61,6 +61,8 @@ describe('Auth Service', () => {
     expect(result).toEqual({
       ok: false,
       message: 'Invalid credentials',
+      statusCode: 401,
+      code: 'UNAUTHORIZED',
     })
   })
 
@@ -95,6 +97,8 @@ describe('Auth Service', () => {
     expect(result).toEqual({
       ok: false,
       message: 'Email already registered',
+      statusCode: 409,
+      code: 'CONFLICT',
     })
 
     expect(authApi.login).not.toHaveBeenCalled()
@@ -114,6 +118,44 @@ describe('Auth Service', () => {
     expect(result).toEqual({
       ok: false,
       message: 'Account created successfully. Please sign in manually.',
+      statusCode: 500,
+      code: 'INTERNAL_SERVER_ERROR',
+    })
+  })
+  //Проверяет преобразование ответа обновления сессии.
+  it('returns refreshed user and session', async () => {
+    vi.mocked(authApi.refresh).mockResolvedValue(loginResponse)
+
+    expect(await authService.refresh()).toEqual({
+      ok: true,
+      user: loginResponse.user,
+      session: {
+        accessToken: loginResponse.accessToken,
+        accessTokenExpiresAt: loginResponse.accessTokenExpiresAt,
+      },
+    })
+    expect(authApi.refresh).toHaveBeenCalledTimes(1)
+    expect(authApi.refresh).toHaveBeenCalledWith()
+  })
+
+  //Проверяет сохранение статуса и кода ошибки обновления.
+  it.each([
+    [401, 'INVALID_REFRESH_TOKEN'],
+    [500, 'INTERNAL_SERVER_ERROR'],
+    [503, 'SERVICE_UNAVAILABLE'],
+    [null, 'NETWORK_ERROR'],
+    [null, 'TIMEOUT'],
+    [null, 'REQUEST_CANCELED'],
+  ] as const)('preserves refresh failure %s %s', async (statusCode, code) => {
+    vi.mocked(authApi.refresh).mockRejectedValue(
+      new HttpError(statusCode, code, 'Refresh failed'),
+    )
+
+    expect(await authService.refresh()).toEqual({
+      ok: false,
+      message: 'Refresh failed',
+      statusCode,
+      code,
     })
   })
 })

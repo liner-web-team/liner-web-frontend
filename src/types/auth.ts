@@ -1,6 +1,6 @@
 export type AuthMode = 'signin' | 'signup'
 
-// Внутренняя модель авторизованного пользователя.
+//Внутренняя модель авторизованного пользователя.
 export type AuthUser = {
   id: string
   name?: string
@@ -19,7 +19,7 @@ export type SignUpPayload = {
   confirmPassword: string
 }
 
-// Результат выполнения операции авторизации.
+//Результат выполнения операции авторизации.
 export type AuthResult =
   | {
       ok: true
@@ -29,9 +29,11 @@ export type AuthResult =
   | {
       ok: false
       message: string
+      statusCode?: number | null
+      code?: string
     }
 
-  // Данные сессии авторизованного пользователя.
+//Данные сессии авторизованного пользователя.
 export type AuthSession = {
   accessToken: string
   accessTokenExpiresAt: string

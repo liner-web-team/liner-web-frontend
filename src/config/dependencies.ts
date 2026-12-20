@@ -11,6 +11,8 @@ import type {
   SoundCloudWidgetHost,
 } from '../services/playback/soundcloud/soundcloud-widget.host'
 
+import { normalizeHttpError } from '../api/clients/http-error'
+
 import { authService } from '../services/auth/auth.service'
 import { catalogService } from '../services/catalog/catalog.service'
 import { playbackService } from '../services/playback/playback.service'
@@ -37,18 +39,56 @@ export function setPlaybackAccessTokenProvider(
   playbackAccessTokenProvider = provider
 }
 
-// Отправляет событие с явно указанным токеном авторизации.
-function sendPlaybackEvent(
-  event: RecordPlaybackEventRequest,
+//Механизм обновления и идентификатор поколения сессии.
+let playbackSessionProvider: {
+  getRevision: () => number
+  refresh: () => Promise<boolean>
+} | null = null
+
+//Регистрирует механизм безопасного обновления сессии для статистики.
+export function setPlaybackSessionProvider(
+  provider: NonNullable<typeof playbackSessionProvider>,
 ): void {
-  const accessToken = playbackAccessTokenProvider()
+  playbackSessionProvider = provider
+}
 
-  if (!accessToken) {
-    return
+//Отправляет событие и допускает один повтор в пределах исходной сессии.
+async function recordPlaybackEvent(
+  event: RecordPlaybackEventRequest,
+  accessToken: string,
+): Promise<void> {
+  const provider = playbackSessionProvider
+  const revision = provider?.getRevision()
+
+  try {
+    await playbackService.recordEvent(event, accessToken)
+  } catch (error) {
+    if (normalizeHttpError(error).statusCode !== 401 || !provider ||
+        provider !== playbackSessionProvider || provider.getRevision() !== revision) {
+      return
+    }
+
+    const currentToken = playbackAccessTokenProvider()
+    if (!currentToken) return
+
+    if (currentToken === accessToken && !(await provider.refresh())) return
+
+    if (provider !== playbackSessionProvider || provider.getRevision() !== revision) return
+
+    const newToken = playbackAccessTokenProvider()
+    if (!newToken || newToken === accessToken) return
+
+    await playbackService.recordEvent(event, newToken)
   }
+}
 
-  void playbackService.recordEvent(event, accessToken).catch(() => {
-    // Ошибка отправки статистики не прерывает воспроизведение.
+//Отправляет статистику без блокировки воспроизведения.
+function sendPlaybackEvent(event: RecordPlaybackEventRequest): void {
+  const accessToken = playbackAccessTokenProvider()
+  if (!accessToken) return
+
+  void recordPlaybackEvent(event, accessToken).catch(() => {
+    //Ошибка отправки статистики не прерывает воспроизведение.
   })
 }
 

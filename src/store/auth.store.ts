@@ -1,16 +1,17 @@
-// Хранилище авторизации Liner Web Frontend.
-// Получает сервис авторизации через Dependency Injection.
+//Хранилище авторизации Liner Web Frontend.
+//Получает сервис авторизации через Dependency Injection.
 
 import { create } from 'zustand'
 
 import {
   dependencies,
   setPlaybackAccessTokenProvider,
+  setPlaybackSessionProvider,
 } from '../config/dependencies'
 
 import type { IAuthService } from '../interfaces/auth-service.interface'
 
-import { setAccessTokenProvider } from '../api/clients/http-client'
+import { setAccessTokenProvider, setSessionRefreshProvider } from '../api/clients/http-client'
 
 import type {
   AuthUser,
@@ -30,31 +31,44 @@ type AuthState = {
   clearFeedback: () => void
   signIn: (payload: SignInPayload) => Promise<boolean>
   signUp: (payload: SignUpPayload) => Promise<boolean>
+  sessionRevision: number
+  refreshSession: () => Promise<boolean>
   signOut: () => void
 }
 
-// Фабрика Zustand Store с внедрением сервиса авторизации.
+//Фабрика Zustand Store с внедрением сервиса авторизации.
 export function createAuthStore(
   authService: IAuthService,
   resetPlayback: () => void = () => {},
 ) {
-  return create<AuthState>((set) => ({
+  let pendingRefresh: Promise<boolean> | null = null
+  let revision = 0
+
+  //Отменяет применение результата предыдущего обновления сессии.
+  function invalidateRefresh(): void {
+    revision++
+    pendingRefresh = null
+  }
+
+  return create<AuthState>((set, get) => ({
     user: null,
+    sessionRevision: 0,
     session: null,
     status: 'idle',
     message: null,
 
-    // Обновляет пользователя после завершения предыдущей сессии.
+    //Обновляет пользователя после завершения предыдущей сессии.
     setUser: (user) => {
+      invalidateRefresh()
       resetPlayback()
-      set({ user, session: null })
+      set({ user, session: null, sessionRevision: revision })
     },
 
-    // Очищает сообщения авторизации.
+    //Очищает сообщения авторизации.
     clearFeedback: () =>
       set({ status: 'idle', message: null }),
 
-    // Выполняет вход и обновляет сессию авторизации.
+    //Выполняет вход и обновляет сессию авторизации.
     signIn: async (payload) => {
       set({ status: 'loading', message: null })
 
@@ -69,9 +83,11 @@ export function createAuthStore(
           return false
         }
 
+        invalidateRefresh()
         resetPlayback()
 
         set({
+          sessionRevision: revision,
           user: result.user,
           session: result.session ?? null,
           status: 'success',
@@ -88,7 +104,7 @@ export function createAuthStore(
       }
     },
 
-    // Регистрирует пользователя и обновляет сессию авторизации.
+    //Регистрирует пользователя и обновляет сессию авторизации.
     signUp: async (payload) => {
       set({ status: 'loading', message: null })
 
@@ -103,9 +119,11 @@ export function createAuthStore(
           return false
         }
 
+        invalidateRefresh()
         resetPlayback()
 
         set({
+          sessionRevision: revision,
           user: result.user,
           session: result.session ?? null,
           status: 'success',
@@ -122,12 +140,67 @@ export function createAuthStore(
       }
     },
 
-    // Завершает воспроизведение и очищает данные авторизации.
+    //Обновляет токены текущего пользователя без сброса воспроизведения.
+    refreshSession: () => {
+      if (pendingRefresh) {
+        return pendingRefresh
+      }
+
+      const { user, session } = get()
+
+      if (!user || !session) {
+        return Promise.resolve(false)
+      }
+
+      const currentRevision = revision
+
+      //Выполняет обновление и проверяет принадлежность результата текущей сессии.
+      async function performRefresh(): Promise<boolean> {
+        try {
+          const result = await authService.refresh()
+
+          if (revision !== currentRevision) {
+            return false
+          }
+
+          if (!result.ok) {
+            if (result.statusCode === 401) {
+              get().signOut()
+            }
+
+            return false
+          }
+
+          if (result.user.id !== user?.id || !result.session) {
+            get().signOut()
+            return false
+          }
+
+          set({ session: result.session })
+          return true
+        } catch {
+          return false
+        }
+      }
+
+      const operation = Promise.resolve().then(performRefresh).finally(() => {
+        if (pendingRefresh === operation) {
+          pendingRefresh = null
+        }
+      })
+
+      pendingRefresh = operation
+      return operation
+    },
+
+    //Завершает воспроизведение и очищает данные авторизации.
     signOut: () => {
+      invalidateRefresh()
       resetPlayback()
 
       set({
         user: null,
+        sessionRevision: revision,
         session: null,
         status: 'idle',
         message: null,
@@ -136,19 +209,30 @@ export function createAuthStore(
   }))
 }
 
-// Создание единственного экземпляра Store для приложения.
+//Создание единственного экземпляра Store для приложения.
 export const useAuthStore = createAuthStore(
   dependencies.authService,
   () => dependencies.playerEngine.reset(),
 )
 
-// Предоставляет актуальный Access Token.
+//Предоставляет актуальный Access Token.
 function getAccessToken(): string | null {
   return useAuthStore.getState().session?.accessToken ?? null
 }
 
-// Предоставление токена для общего HTTP-клиента.
+//Предоставление токена для общего HTTP-клиента.
 setAccessTokenProvider(getAccessToken)
 
-// Предоставление токена для отправки статистики прослушивания.
+//Предоставление токена для отправки статистики прослушивания.
 setPlaybackAccessTokenProvider(getAccessToken)
+//Регистрирует обновление сессии и источник идентичности пользователя.
+setSessionRefreshProvider(
+  () => useAuthStore.getState().refreshSession(),
+  () => useAuthStore.getState().sessionRevision,
+)
+
+//Регистрирует обновление сессии для безопасного повтора Playback Events.
+setPlaybackSessionProvider({
+  getRevision: () => useAuthStore.getState().sessionRevision,
+  refresh: () => useAuthStore.getState().refreshSession(),
+})

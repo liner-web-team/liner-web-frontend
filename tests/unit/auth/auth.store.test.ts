@@ -18,6 +18,7 @@ const testSession = {
 const defaultService: IAuthService = {
     signIn: async () => ({ ok: false, message: 'Not configured' }),
     signUp: async () => ({ ok: false, message: 'Not configured' }),
+    refresh: async () => ({ ok: false, message: 'Not configured' }),
 }
 
 describe('Auth Store', () => {
@@ -170,5 +171,91 @@ describe('Auth Store', () => {
         expect(result).toBe(false)
         expect(reset).not.toHaveBeenCalled()
         expect(store.getState().session).toEqual(testSession)
+    })
+})
+
+//Проверяет обновление сессии и защиту от конкурентных запросов.
+describe('Auth Store refresh', () => {
+    const credentials = { email: testUser.email, password: 'password123' }
+    const renewed = { ...testSession, accessToken: 'renewed-token' }
+    const success = { ok: true, user: testUser, session: renewed } as const
+
+    //Создаёт авторизованное хранилище с управляемым Refresh.
+    async function setup(refresh: IAuthService['refresh']) {
+        const reset = vi.fn()
+        const store = createAuthStore({ ...defaultService, refresh,
+            signIn: async () => ({ ok: true, user: testUser, session: testSession }),
+        }, reset)
+        await store.getState().signIn(credentials)
+        reset.mockClear()
+        return { store, reset }
+    }
+
+    it('updates tokens without resetting playback or revision', async () => {
+        const { store, reset } = await setup(async () => success)
+        const revision = store.getState().sessionRevision
+        expect(await store.getState().refreshSession()).toBe(true)
+        expect(store.getState().session).toEqual(renewed)
+        expect(store.getState().sessionRevision).toBe(revision)
+        expect(reset).not.toHaveBeenCalled()
+    })
+
+    it('does not refresh without a session', async () => {
+        const refresh = vi.fn(async () => success)
+        const store = createAuthStore({ ...defaultService, refresh })
+        expect(await store.getState().refreshSession()).toBe(false)
+        expect(refresh).not.toHaveBeenCalled()
+    })
+
+    it('shares one refresh across concurrent callers', async () => {
+        const refresh = vi.fn(async () => success)
+        const { store } = await setup(refresh)
+        expect(await Promise.all(Array.from({ length: 5 }, () => store.getState().refreshSession()))).toEqual(Array(5).fill(true))
+        expect(refresh).toHaveBeenCalledTimes(1)
+        await store.getState().refreshSession()
+        expect(refresh).toHaveBeenCalledTimes(2)
+    })
+
+    it('signs out on refresh 401', async () => {
+        const { store, reset } = await setup(async () => ({ ok: false, message: 'Rejected', statusCode: 401 }))
+        expect(await store.getState().refreshSession()).toBe(false)
+        expect(store.getState().user).toBeNull()
+        expect(store.getState().session).toBeNull()
+        expect(reset).toHaveBeenCalledTimes(1)
+    })
+
+    it.each([500, 503, null])('preserves session on temporary failure %s', async (statusCode) => {
+        const { store, reset } = await setup(async () => ({ ok: false, message: 'Unavailable', statusCode }))
+        expect(await store.getState().refreshSession()).toBe(false)
+        expect(store.getState().session).toEqual(testSession)
+        expect(reset).not.toHaveBeenCalled()
+    })
+
+    it('preserves session when refresh throws', async () => {
+        const { store, reset } = await setup(async () => { throw new Error('Network') })
+        expect(await store.getState().refreshSession()).toBe(false)
+        expect(store.getState().session).toEqual(testSession)
+        expect(reset).not.toHaveBeenCalled()
+    })
+
+    it.each(['signOut', 'setUser', 'signIn'] as const)('ignores stale refresh after %s', async (action) => {
+        let resolve!: (value: typeof success) => void
+        const { store } = await setup(() => new Promise(r => { resolve = r }))
+        const pending = store.getState().refreshSession()
+        await Promise.resolve()
+        if (action === 'signOut') store.getState().signOut()
+        if (action === 'setUser') store.getState().setUser({ id: 'other' })
+        if (action === 'signIn') await store.getState().signIn(credentials)
+        const state = store.getState()
+        resolve(success)
+        expect(await pending).toBe(false)
+        expect(store.getState().user).toEqual(state.user)
+        expect(store.getState().session).toEqual(state.session)
+    })
+
+    it('rejects refresh belonging to another user', async () => {
+        const { store } = await setup(async () => ({ ...success, user: { id: 'other' } }))
+        expect(await store.getState().refreshSession()).toBe(false)
+        expect(store.getState().session).toBeNull()
     })
 })

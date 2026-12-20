@@ -1,4 +1,4 @@
-// HTTP-запросы регистрации, авторизации и получения пользователя.
+//HTTP-запросы регистрации, авторизации и обновления сессии.
 
 import { httpClient } from '../clients/http-client'
 
@@ -10,6 +10,7 @@ import type {
   CurrentUserResponse,
 } from '../../types/auth-api'
 
+//Регистрирует нового пользователя.
 export async function register(
   payload: RegisterRequest,
 ): Promise<RegisterResponse> {
@@ -21,17 +22,35 @@ export async function register(
   return response.data
 }
 
+//Выполняет вход и получает данные пользовательской сессии.
 export async function login(
   payload: LoginRequest,
 ): Promise<LoginResponse> {
   const response = await httpClient.post<LoginResponse>(
     '/auth/login',
     payload,
+    {
+      withCredentials: true,
+    },
   )
 
   return response.data
 }
 
+//Обновляет пользовательскую сессию через HttpOnly Cookie.
+export async function refresh(): Promise<LoginResponse> {
+  const response = await httpClient.post<LoginResponse>(
+    '/auth/refresh',
+    {},
+    {
+      withCredentials: true,
+    },
+  )
+
+  return response.data
+}
+
+//Получает данные авторизованного пользователя.
 export async function getCurrentUser(): Promise<CurrentUserResponse> {
   const response = await httpClient.get<CurrentUserResponse>('/auth/me')
 

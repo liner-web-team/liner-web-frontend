@@ -1,4 +1,4 @@
-//сервис регистрации и авторизации через Liner Web Backend.
+//Сервис регистрации, авторизации и обновления сессии через Liner Web Backend.
 
 import * as authApi from '../../api/endpoints/auth.api'
 import { normalizeHttpError } from '../../api/clients/http-error'
@@ -10,6 +10,19 @@ import type {
   SignUpPayload,
 } from '../../types/auth'
 
+//Преобразует HTTP-ошибку в результат операции авторизации.
+function createAuthFailure(error: unknown): AuthResult {
+  const httpError = normalizeHttpError(error)
+
+  return {
+    ok: false,
+    message: httpError.message,
+    statusCode: httpError.statusCode,
+    code: httpError.code,
+  }
+}
+
+//Выполняет вход пользователя.
 async function signIn(payload: SignInPayload): Promise<AuthResult> {
   try {
     const response = await authApi.login({
@@ -28,13 +41,11 @@ async function signIn(payload: SignInPayload): Promise<AuthResult> {
       },
     }
   } catch (error) {
-    return {
-      ok: false,
-      message: normalizeHttpError(error).message,
-    }
+    return createAuthFailure(error)
   }
 }
 
+//Регистрирует пользователя и выполняет автоматический вход.
 async function signUp(payload: SignUpPayload): Promise<AuthResult> {
   const username = payload.username.trim()
   const email = payload.email.trim()
@@ -47,10 +58,7 @@ async function signUp(payload: SignUpPayload): Promise<AuthResult> {
       password: payload.password,
     })
   } catch (error) {
-    return {
-      ok: false,
-      message: normalizeHttpError(error).message,
-    }
+    return createAuthFailure(error)
   }
 
   const result = await signIn({
@@ -60,7 +68,7 @@ async function signUp(payload: SignUpPayload): Promise<AuthResult> {
 
   if (!result.ok) {
     return {
-      ok: false,
+      ...result,
       message: 'Account created successfully. Please sign in manually.',
     }
   }
@@ -68,7 +76,28 @@ async function signUp(payload: SignUpPayload): Promise<AuthResult> {
   return result
 }
 
+//Обновляет пользовательскую сессию через Web Backend.
+async function refresh(): Promise<AuthResult> {
+  try {
+    const response = await authApi.refresh()
+
+    return {
+      ok: true,
+      user: {
+        id: response.user.id,
+      },
+      session: {
+        accessToken: response.accessToken,
+        accessTokenExpiresAt: response.accessTokenExpiresAt,
+      },
+    }
+  } catch (error) {
+    return createAuthFailure(error)
+  }
+}
+
 export const authService: IAuthService = {
   signIn,
   signUp,
+  refresh,
 }
