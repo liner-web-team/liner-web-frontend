@@ -1,7 +1,7 @@
-//Контракты музыкального каталога Liner Web Backend.
+// Контракты музыкального каталога Liner Web Backend.
 
 export interface CatalogArtist {
-  id: string
+  id?: string
   name: string
 }
 
@@ -20,7 +20,7 @@ export interface CatalogTrack {
   id: string
   title: string
   artists: CatalogArtist[]
-  durationMs: number
+  durationMs?: number
   album?: CatalogAlbum
   cover?: CatalogCover
   explicit?: boolean
