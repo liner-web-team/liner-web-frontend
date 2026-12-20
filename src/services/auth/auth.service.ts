@@ -95,9 +95,13 @@ async function refresh(): Promise<AuthResult> {
     return createAuthFailure(error)
   }
 }
-
+//Завершает пользовательскую сессию через Web Backend.
+async function logout(): Promise<void> {
+  await authApi.logout()
+}
 export const authService: IAuthService = {
   signIn,
   signUp,
   refresh,
+  logout,
 }

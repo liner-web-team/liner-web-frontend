@@ -22,7 +22,7 @@ export default function ProfilePage() {
           )}
           <p className="ln-profile__meta">{library.length} saved {library.length === 1 ? 'song' : 'songs'}</p>
         </div>
-        <button type="button" className="ln-btn ln-btn--dark" onClick={signOut}>Sign out</button>
+        <button type="button" className="ln-btn ln-btn--dark" onClick={() => { void signOut() }}>Sign out</button>
       </div>
     </section>
   )

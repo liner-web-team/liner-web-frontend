@@ -32,10 +32,16 @@ export const httpClient = axios.create({
   timeout: 10_000,
 })
 
-//Исключает публичные операции авторизации из автоматического обновления.
+//Исключает операции авторизации из автоматического обновления.
 function isPublicAuthRequest(url: string | undefined): boolean {
   const path = url?.split('?')[0]?.replace(/\/$/, '')
-  return path === '/auth/login' || path === '/auth/register' || path === '/auth/refresh'
+
+  return (
+    path === '/auth/login' ||
+    path === '/auth/register' ||
+    path === '/auth/refresh' ||
+    path === '/auth/logout'
+  )
 }
 
 //Добавляет токен и фиксирует принадлежность защищённого запроса сессии.
@@ -73,7 +79,7 @@ httpClient.interceptors.response.use(
     const config = error.config as SessionRequestConfig | undefined
     const session = config?.linerSession
     if (!config || !session || session.retried || config.signal?.aborted ||
-        isPublicAuthRequest(config.url) || identityProvider() !== session.identity) {
+      isPublicAuthRequest(config.url) || identityProvider() !== session.identity) {
       throw failure
     }
 

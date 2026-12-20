@@ -7,7 +7,8 @@ export function useIsAuthenticated(): boolean {
   return useAuthStore((s) => Boolean(s.user))
 }
 
-export function useSignOut(): () => void {
+//Возвращает асинхронную операцию безопасного выхода.
+export function useSignOut(): () => Promise<boolean> {
   return useAuthStore((s) => s.signOut)
 }
 

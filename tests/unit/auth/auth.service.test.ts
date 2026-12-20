@@ -158,4 +158,19 @@ describe('Auth Service', () => {
       code,
     })
   })
+
+  it('completes logout through the auth API', async () => {
+    vi.mocked(authApi.logout).mockResolvedValue(undefined)
+
+    await expect(authService.logout()).resolves.toBeUndefined()
+    expect(authApi.logout).toHaveBeenCalledExactlyOnceWith()
+  })
+
+  it('propagates logout failure for the store to handle', async () => {
+    const error = new HttpError(500, 'INTERNAL_SERVER_ERROR', 'Logout failed')
+    vi.mocked(authApi.logout).mockRejectedValue(error)
+
+    await expect(authService.logout()).rejects.toBe(error)
+    expect(authApi.logout).toHaveBeenCalledTimes(1)
+  })
 })

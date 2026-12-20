@@ -16,4 +16,7 @@ export interface IAuthService {
 
   //Обновляет пользовательскую сессию.
   refresh(): Promise<AuthResult>
+
+  //Завершает пользовательскую сессию на сервере.
+  logout(): Promise<void>
 }

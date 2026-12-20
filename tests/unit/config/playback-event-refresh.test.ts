@@ -16,7 +16,7 @@ vi.mock('../../../src/services/player/player-engine', () => ({ createPlayerEngin
   return {}
 } }))
 
-import { setPlaybackAccessTokenProvider, setPlaybackSessionProvider } from '../../../src/config/dependencies'
+import { setPlaybackAccessTokenProvider, setPlaybackSessionProvider, waitForPlaybackEvents } from '../../../src/config/dependencies'
 
 const event: RecordPlaybackEventRequest = {
   playbackSessionId: 'playback-1', listeningSessionId: 'listening-1',
@@ -30,6 +30,19 @@ function send() {
   const callback = mocks.callback.current
   if (!callback) throw new Error('Playback event handler was not registered')
   callback(event)
+}
+
+//Создаёт управляемую асинхронную операцию записи события.
+function deferred() {
+  let resolve!: () => void
+  let reject!: (error: unknown) => void
+
+  const promise = new Promise<void>((complete, fail) => {
+    resolve = complete
+    reject = fail
+  })
+
+  return { promise, resolve, reject }
 }
 
 describe('Playback event session refresh', () => {
@@ -101,5 +114,88 @@ describe('Playback event session refresh', () => {
     expect(mocks.recordEvent.mock.calls[0]?.[0]).toBe(event)
     expect(mocks.recordEvent.mock.calls[1]?.[0]).toBe(event)
     expect(mocks.recordEvent).toHaveBeenCalledTimes(2)
+  })
+
+
+  it('waits for all pending events of the current auth session', async () => {
+    const first = deferred()
+    const second = deferred()
+    const completed = vi.fn()
+
+    mocks.recordEvent
+      .mockReturnValueOnce(first.promise)
+      .mockReturnValueOnce(second.promise)
+
+    send()
+    send()
+
+    const waiting = waitForPlaybackEvents(revision).then(completed)
+    await flush()
+    expect(completed).not.toHaveBeenCalled()
+
+    first.resolve()
+    await flush()
+    expect(completed).not.toHaveBeenCalled()
+
+    second.resolve()
+    await waiting
+    expect(completed).toHaveBeenCalledTimes(1)
+  })
+
+  it('waits for the retry after access token refresh', async () => {
+    const retry = deferred()
+    const completed = vi.fn()
+
+    mocks.recordEvent
+      .mockRejectedValueOnce(unauthorized())
+      .mockReturnValueOnce(retry.promise)
+
+    send()
+    const waiting = waitForPlaybackEvents(revision).then(completed)
+    await flush()
+
+    expect(refresh).toHaveBeenCalledTimes(1)
+    expect(mocks.recordEvent).toHaveBeenLastCalledWith(event, 'new-token')
+    expect(completed).not.toHaveBeenCalled()
+
+    retry.resolve()
+    await waiting
+    expect(completed).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not wait for an event belonging to another auth session', async () => {
+    const previous = deferred()
+    const previousRevision = revision
+    mocks.recordEvent.mockReturnValueOnce(previous.promise)
+
+    send()
+    revision++
+    token = 'other-user-token'
+
+    await waitForPlaybackEvents(revision)
+    expect(mocks.recordEvent).toHaveBeenCalledTimes(1)
+
+    previous.resolve()
+    await waitForPlaybackEvents(previousRevision)
+  })
+
+  it('finishes waiting when recording fails instead of blocking logout', async () => {
+    const pending = deferred()
+    mocks.recordEvent.mockReturnValueOnce(pending.promise)
+
+    send()
+    const waiting = waitForPlaybackEvents(revision)
+    pending.reject(new HttpError(null, 'NETWORK_ERROR', 'Offline'))
+
+    await expect(waiting).resolves.toBeUndefined()
+    expect(refresh).not.toHaveBeenCalled()
+  })
+
+  it('does not create a pending request without an access token', async () => {
+    token = null
+    send()
+    await waitForPlaybackEvents(revision)
+
+    expect(mocks.recordEvent).not.toHaveBeenCalled()
   })
 })
