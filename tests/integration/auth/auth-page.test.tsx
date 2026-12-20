@@ -21,7 +21,7 @@ function renderAt(path: string) {
 describe('AuthPage', () => {
   afterEach(() => {
     cleanup()
-    useAuthStore.getState().signOut()
+    useAuthStore.getState().clearLocalSession()
   })
 
   it('shows the sign-in form to signed-out users', () => {

@@ -56,3 +56,14 @@ export async function getCurrentUser(): Promise<CurrentUserResponse> {
 
   return response.data
 }
+
+//Завершает пользовательскую сессию через HttpOnly Cookie.
+export async function logout(): Promise<void> {
+  await httpClient.post<void>(
+    '/auth/logout',
+    {},
+    {
+      withCredentials: true,
+    },
+  )
+}

@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { httpClient } from '../../../src/api/clients/http-client'
-import { register, login, refresh, getCurrentUser } from '../../../src/api/endpoints/auth.api'
+import { register, login, refresh, logout, getCurrentUser } from '../../../src/api/endpoints/auth.api'
 
 vi.mock('../../../src/api/clients/http-client', () => ({
   httpClient: { post: vi.fn(), get: vi.fn() },
@@ -46,6 +46,24 @@ describe('Auth API', () => {
     const error = new Error('Refresh failed')
     vi.mocked(httpClient.post).mockRejectedValue(error)
     await expect(refresh()).rejects.toBe(error)
+    expect(httpClient.post).toHaveBeenCalledTimes(1)
+  })
+
+  //Проверяет завершение сессии через HttpOnly Cookie.
+  it('logs out with an empty JSON object and credentials enabled', async () => {
+    vi.mocked(httpClient.post).mockResolvedValue({ data: '', status: 204 })
+
+    await expect(logout()).resolves.toBeUndefined()
+    expect(httpClient.post).toHaveBeenCalledExactlyOnceWith(
+      '/auth/logout', {}, { withCredentials: true },
+    )
+  })
+
+  it('propagates logout errors without retrying', async () => {
+    const error = new Error('Logout failed')
+    vi.mocked(httpClient.post).mockRejectedValue(error)
+
+    await expect(logout()).rejects.toBe(error)
     expect(httpClient.post).toHaveBeenCalledTimes(1)
   })
 

@@ -22,7 +22,7 @@ export default function SettingsPage() {
         </div>
         <div className="ln-setting">
           <span>Account</span>
-          <button type="button" className="ln-btn ln-btn--dark" onClick={signOut}>
+          <button type="button" className="ln-btn ln-btn--dark" onClick={() => { void signOut() }}>
             <Icon name="logout" size={16} /> Sign out
           </button>
         </div>

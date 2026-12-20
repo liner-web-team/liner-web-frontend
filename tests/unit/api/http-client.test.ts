@@ -126,12 +126,22 @@ describe('HTTP Client refresh', () => {
     expect(request).toHaveBeenCalledTimes(2)
   })
 
-  it.each(['/auth/login', '/auth/register', '/auth/refresh'])('does not refresh %s', async (url) => {
+  it.each(['/auth/login', '/auth/register', '/auth/refresh', '/auth/logout'])('does not refresh %s', async (url) => {
     const { refresh } = setup()
     const request = vi.fn(rejectingAdapter(401))
     await expect(httpClient.post(url, {}, { adapter: request })).rejects.toMatchObject({ statusCode: 401 })
     expect(refresh).not.toHaveBeenCalled()
     expect(request).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not attach the current access token to logout', async () => {
+    setup()
+    const result = await httpClient.post('/auth/logout', {}, {
+      withCredentials: true,
+      adapter,
+    })
+
+    expect(result.data.authorization).toBeNull()
   })
 
   it('does not refresh explicit authorization', async () => {

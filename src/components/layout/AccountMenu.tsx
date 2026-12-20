@@ -30,7 +30,7 @@ export default function AccountMenu() {
         <div className="ln-menu__panel" role="menu">
           <button type="button" role="menuitem" onClick={() => go('/profile')}>Profile</button>
           <button type="button" role="menuitem" onClick={() => go('/settings')}>Settings</button>
-          <button type="button" role="menuitem" onClick={() => { setOpen(false); signOut() }}>Sign out</button>
+          <button type="button" role="menuitem" onClick={() => { setOpen(false); void signOut() }}>Sign out</button>
         </div>
       )}
     </div>

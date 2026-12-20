@@ -64,7 +64,7 @@ async function recordPlaybackEvent(
     await playbackService.recordEvent(event, accessToken)
   } catch (error) {
     if (normalizeHttpError(error).statusCode !== 401 || !provider ||
-        provider !== playbackSessionProvider || provider.getRevision() !== revision) {
+      provider !== playbackSessionProvider || provider.getRevision() !== revision) {
       return
     }
 
@@ -81,15 +81,51 @@ async function recordPlaybackEvent(
     await playbackService.recordEvent(event, newToken)
   }
 }
+//Незавершённые события воспроизведения по поколениям сессии.
+const pendingPlaybackEvents = new Map<
+  Promise<void>,
+  number | undefined
+>()
 
 //Отправляет статистику без блокировки воспроизведения.
-function sendPlaybackEvent(event: RecordPlaybackEventRequest): void {
+function sendPlaybackEvent(
+  event: RecordPlaybackEventRequest,
+): void {
   const accessToken = playbackAccessTokenProvider()
+
   if (!accessToken) return
 
-  void recordPlaybackEvent(event, accessToken).catch(() => {
+  const revision = playbackSessionProvider?.getRevision()
+
+  const operation = recordPlaybackEvent(
+    event,
+    accessToken,
+  ).catch(() => {
     //Ошибка отправки статистики не прерывает воспроизведение.
   })
+
+  pendingPlaybackEvents.set(operation, revision)
+
+  void operation.then(() => {
+    pendingPlaybackEvents.delete(operation)
+  })
+}
+
+//Ожидает завершения отправки статистики текущей сессии.
+export async function waitForPlaybackEvents(
+  revision: number,
+): Promise<void> {
+  for (; ;) {
+    const operations = [...pendingPlaybackEvents.entries()]
+      .filter(([, eventRevision]) => eventRevision === revision)
+      .map(([operation]) => operation)
+
+    if (operations.length === 0) {
+      return
+    }
+
+    await Promise.all(operations)
+  }
 }
 
 // Создание контейнера SoundCloud Widget.

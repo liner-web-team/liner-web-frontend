@@ -7,6 +7,7 @@ import {
   dependencies,
   setPlaybackAccessTokenProvider,
   setPlaybackSessionProvider,
+  waitForPlaybackEvents,
 } from '../config/dependencies'
 
 import type { IAuthService } from '../interfaces/auth-service.interface'
@@ -33,15 +34,22 @@ type AuthState = {
   signUp: (payload: SignUpPayload) => Promise<boolean>
   sessionRevision: number
   refreshSession: () => Promise<boolean>
-  signOut: () => void
+  isSigningOut: boolean
+  signOutError: string | null
+  clearLocalSession: () => void
+  signOut: () => Promise<boolean>
 }
 
 //Фабрика Zustand Store с внедрением сервиса авторизации.
 export function createAuthStore(
   authService: IAuthService,
   resetPlayback: () => void = () => {},
+  drainPlaybackEvents: (revision: number) => Promise<void> = async () => undefined,
 ) {
   let pendingRefresh: Promise<boolean> | null = null
+  let pendingLogout: Promise<boolean> | null = null
+  let authenticationInProgress = false
+  let refreshBlocked = false
   let revision = 0
 
   //Отменяет применение результата предыдущего обновления сессии.
@@ -56,12 +64,16 @@ export function createAuthStore(
     session: null,
     status: 'idle',
     message: null,
+    isSigningOut: false,
+    signOutError: null,
 
     //Обновляет пользователя после завершения предыдущей сессии.
     setUser: (user) => {
+      if (pendingLogout) return
+
       invalidateRefresh()
       resetPlayback()
-      set({ user, session: null, sessionRevision: revision })
+      set({ user, session: null, sessionRevision: revision, signOutError: null })
     },
 
     //Очищает сообщения авторизации.
@@ -70,6 +82,9 @@ export function createAuthStore(
 
     //Выполняет вход и обновляет сессию авторизации.
     signIn: async (payload) => {
+      if (pendingLogout || authenticationInProgress) return false
+
+      authenticationInProgress = true
       set({ status: 'loading', message: null })
 
       try {
@@ -92,6 +107,7 @@ export function createAuthStore(
           session: result.session ?? null,
           status: 'success',
           message: 'Signed in successfully.',
+          signOutError: null,
         })
 
         return true
@@ -101,11 +117,16 @@ export function createAuthStore(
           message: 'Unable to sign in. Please try again.',
         })
         return false
+      } finally {
+        authenticationInProgress = false
       }
     },
 
     //Регистрирует пользователя и обновляет сессию авторизации.
     signUp: async (payload) => {
+      if (pendingLogout || authenticationInProgress) return false
+
+      authenticationInProgress = true
       set({ status: 'loading', message: null })
 
       try {
@@ -128,6 +149,7 @@ export function createAuthStore(
           session: result.session ?? null,
           status: 'success',
           message: 'Account created successfully.',
+          signOutError: null,
         })
 
         return true
@@ -137,11 +159,15 @@ export function createAuthStore(
           message: 'Unable to register. Please try again.',
         })
         return false
+      } finally {
+        authenticationInProgress = false
       }
     },
 
     //Обновляет токены текущего пользователя без сброса воспроизведения.
     refreshSession: () => {
+      if (refreshBlocked) return Promise.resolve(false)
+
       if (pendingRefresh) {
         return pendingRefresh
       }
@@ -164,15 +190,15 @@ export function createAuthStore(
           }
 
           if (!result.ok) {
-            if (result.statusCode === 401) {
-              get().signOut()
+            if (result.statusCode === 401 && !get().isSigningOut) {
+              get().clearLocalSession()
             }
 
             return false
           }
 
           if (result.user.id !== user?.id || !result.session) {
-            get().signOut()
+            if (!get().isSigningOut) get().clearLocalSession()
             return false
           }
 
@@ -193,8 +219,10 @@ export function createAuthStore(
       return operation
     },
 
-    //Завершает воспроизведение и очищает данные авторизации.
-    signOut: () => {
+    //Очищает локальную сессию без вызова серверного Logout.
+    clearLocalSession: () => {
+      if (pendingLogout) return
+
       invalidateRefresh()
       resetPlayback()
 
@@ -204,7 +232,64 @@ export function createAuthStore(
         session: null,
         status: 'idle',
         message: null,
+        isSigningOut: false,
+        signOutError: null,
       })
+    },
+
+    //Завершает воспроизведение и отзывает текущую сессию на сервере.
+    signOut: () => {
+      if (pendingLogout) return pendingLogout
+
+      if (authenticationInProgress) {
+        set({ signOutError: 'Please wait until authentication finishes.' })
+        return Promise.resolve(false)
+      }
+
+      const currentRevision = revision
+
+      async function performLogout(): Promise<boolean> {
+        try {
+          //Старый токен сохраняется до отправки событий прослушивания.
+          resetPlayback()
+          await drainPlaybackEvents(currentRevision)
+
+          //Запрещает новые Refresh и ожидает уже начатую ротацию.
+          refreshBlocked = true
+          await pendingRefresh
+
+          await authService.logout()
+
+          //Очищает локальную сессию только после подтверждения сервера.
+          invalidateRefresh()
+          set({
+            user: null,
+            sessionRevision: revision,
+            session: null,
+            status: 'idle',
+            message: null,
+            signOutError: null,
+          })
+          return true
+        } catch {
+          set({ signOutError: 'Unable to sign out. Please try again.' })
+          return false
+        } finally {
+          refreshBlocked = false
+        }
+      }
+
+      //Регистрирует одну операцию Logout до запуска асинхронных действий.
+      const operation = Promise.resolve().then(performLogout).finally(() => {
+        if (pendingLogout === operation) {
+          pendingLogout = null
+          set({ isSigningOut: false })
+        }
+      })
+
+      pendingLogout = operation
+      set({ isSigningOut: true, signOutError: null })
+      return operation
     },
   }))
 }
@@ -213,6 +298,7 @@ export function createAuthStore(
 export const useAuthStore = createAuthStore(
   dependencies.authService,
   () => dependencies.playerEngine.reset(),
+  waitForPlaybackEvents,
 )
 
 //Предоставляет актуальный Access Token.
