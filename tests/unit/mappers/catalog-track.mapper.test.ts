@@ -70,7 +70,7 @@ describe('Catalog Track Mapper', () => {
       id: track.id,
       title: track.title,
       artists: track.artists,
-      durationMs: track.durationMs,
+      durationMs: 123533,
       type: 'track',
     }
 
@@ -149,6 +149,43 @@ describe('Catalog Track Mapper', () => {
     expect(result.trackSnapshot?.artists[0] === track.artists[0]).toBe(false)
     expect(result.trackSnapshot?.album === track.album).toBe(false)
     expect(result.trackSnapshot?.cover === track.cover).toBe(false)
+  })
+  // Проверяет отсутствие продолжительности в транспортном контракте.
+  it('handles a missing duration', () => {
+    const minimalTrack: CatalogTrack = {
+      id: track.id,
+      title: track.title,
+      artists: track.artists,
+      type: 'track',
+    }
+
+    const result = mapCatalogTrackToSong(minimalTrack)
+    expect(result.durationSec).toBe(0)
+    expect(result.trackSnapshot).not.toHaveProperty('durationMs')
+  })
+
+  // Проверяет некорректные значения продолжительности.
+  it.each([0, -1000, NaN, Infinity, -Infinity])(
+    'handles invalid duration %s',
+    (durationMs) => {
+      const result = mapCatalogTrackToSong({ ...track, durationMs })
+      expect(result.durationSec).toBe(0)
+      expect(result.trackSnapshot).not.toHaveProperty('durationMs')
+    },
+  )
+
+  // Сохраняет имя исполнителя без фиктивного идентификатора.
+  it('preserves an artist without an identifier', () => {
+    const result = mapCatalogTrackToSong({
+      ...track,
+      artists: [{ name: 'Unknown ID' }, { id: 'artist-2', name: 'Second' }],
+    })
+
+    expect(result.artist).toBe('Unknown ID, Second')
+    expect(result.trackSnapshot?.artists).toEqual([
+      { name: 'Unknown ID' },
+      { id: 'artist-2', name: 'Second' },
+    ])
   })
 
 })

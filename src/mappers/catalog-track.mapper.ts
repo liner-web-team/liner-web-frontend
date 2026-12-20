@@ -1,40 +1,50 @@
-// Преобразование композиции Catalog API во внутреннюю модель Song.
+// Преобразование данных каталога во внутренние модели плеера.
 
 import type { CatalogTrack } from '../types/catalog-api'
 import type { Song } from '../types/music'
 import type { PlaybackTrackSnapshot } from '../types/playback-api'
 
-// Формирует снимок метаданных композиции для истории прослушивания.
-function mapTrackSnapshot(
-  track: CatalogTrack,
-): PlaybackTrackSnapshot {
-  const cover = track.cover
+// Проверяет корректность продолжительности композиции.
+function isValidDuration(durationMs: number | undefined): durationMs is number {
+  return (
+    typeof durationMs === 'number' &&
+    Number.isFinite(durationMs) &&
+    durationMs > 0
+  )
+}
 
+// Формирует снимок метаданных композиции для статистики.
+function mapTrackSnapshot(track: CatalogTrack): PlaybackTrackSnapshot {
   return {
     id: track.id,
     title: track.title,
+
     artists: track.artists.map((artist) => ({
       ...(artist.id && { id: artist.id }),
       name: artist.name,
     })),
+
     ...(track.album && {
       album: {
         id: track.album.id,
         title: track.album.title,
       },
     }),
-    ...(track.durationMs > 0 && {
+
+    ...(isValidDuration(track.durationMs) && {
       durationMs: track.durationMs,
     }),
-    ...(cover &&
-      typeof cover.width === 'number' &&
-      typeof cover.height === 'number' && {
+
+    ...(track.cover &&
+      typeof track.cover.width === 'number' &&
+      typeof track.cover.height === 'number' && {
         cover: {
-          url: cover.url,
-          width: cover.width,
-          height: cover.height,
+          url: track.cover.url,
+          width: track.cover.width,
+          height: track.cover.height,
         },
       }),
+
     ...(track.explicit !== undefined && {
       explicit: track.explicit,
     }),
@@ -49,16 +59,18 @@ export function mapCatalogTrackToSong(track: CatalogTrack): Song {
     artist: track.artists.map((artist) => artist.name).join(', '),
     album: track.album?.title ?? '',
     artworkUrl: track.cover?.url ?? '',
-    durationSec: track.durationMs / 1000,
+
+    durationSec: isValidDuration(track.durationMs)
+      ? track.durationMs / 1000
+      : 0,
+
     playbackTrackId: track.id,
     trackSnapshot: mapTrackSnapshot(track),
     playCount: 0,
   }
 }
 
-// Преобразует список композиций с сохранением их порядка.
-export function mapCatalogTracksToSongs(
-  tracks: CatalogTrack[],
-): Song[] {
+// Преобразует коллекцию композиций каталога.
+export function mapCatalogTracksToSongs(tracks: CatalogTrack[]): Song[] {
   return tracks.map(mapCatalogTrackToSong)
 }
