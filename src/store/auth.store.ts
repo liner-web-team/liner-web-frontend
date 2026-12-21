@@ -1,5 +1,5 @@
 //Хранилище авторизации Liner Web Frontend.
-//Получает сервис авторизации через Dependency Injection.
+//Координирует обновление и завершение сессии между вкладками.
 
 import { create } from 'zustand'
 
@@ -11,15 +11,28 @@ import {
 } from '../config/dependencies'
 
 import type { IAuthService } from '../interfaces/auth-service.interface'
-
 import { setAccessTokenProvider, setSessionRefreshProvider } from '../api/clients/http-client'
+
+import {
+  createAuthSessionCoordinator,
+  isSameSessionMarker,
+} from '../services/auth/auth-session-coordinator'
+
+import type {
+  AuthSessionCoordinator,
+  AuthSessionMarker,
+  AuthSessionMessage,
+} from '../services/auth/auth-session-coordinator'
 
 import type {
   AuthUser,
   AuthSession,
+  AuthResult,
   SignInPayload,
   SignUpPayload,
 } from '../types/auth'
+
+const PEER_RESPONSE_TIMEOUT_MS = 500
 
 type AuthStatus = 'idle' | 'loading' | 'success' | 'error'
 
@@ -38,13 +51,15 @@ type AuthState = {
   signOutError: string | null
   clearLocalSession: () => void
   signOut: () => Promise<boolean>
+  getAccessToken: () => string | null
 }
 
-//Фабрика Zustand Store с внедрением сервиса авторизации.
+//Фабрика Zustand Store с внедрением сервиса и координатора авторизации.
 export function createAuthStore(
   authService: IAuthService,
   resetPlayback: () => void = () => {},
   drainPlaybackEvents: (revision: number) => Promise<void> = async () => undefined,
+  coordinator?: AuthSessionCoordinator,
 ) {
   let pendingRefresh: Promise<boolean> | null = null
   let pendingLogout: Promise<boolean> | null = null
@@ -52,246 +67,531 @@ export function createAuthStore(
   let refreshBlocked = false
   let revision = 0
 
+  let sessionMarker: AuthSessionMarker | null = null
+  let ignoredSessionId: string | null = null
+  let coordinationReady = !coordinator
+
+  //Выполняет операцию под общей блокировкой браузерной сессии.
+  function runExclusive<T>(
+    operation: () => Promise<T>,
+  ): Promise<T> {
+    if (!coordinator) return operation()
+
+    if (!coordinationReady) {
+      return Promise.reject(new Error('Secure session coordination is unavailable'))
+    }
+
+    return coordinator.runExclusive(operation)
+  }
+
+  //Проверяет принадлежность локальной сессии общей браузерной сессии.
+  function belongsToSharedSession(): boolean {
+    if (!coordinator) return true
+
+    const sharedMarker = coordinator.getMarker()
+
+    return sessionMarker !== null &&
+      sharedMarker !== null &&
+      sharedMarker.version > 0 &&
+      sessionMarker.id === sharedMarker.id
+  }
+
+  //Проверяет актуальность версии локальной сессии.
+  function hasCurrentSessionVersion(): boolean {
+    if (!coordinator) return true
+
+    return isSameSessionMarker(sessionMarker, coordinator.getMarker())
+  }
+
   //Отменяет применение результата предыдущего обновления сессии.
   function invalidateRefresh(): void {
     revision++
     pendingRefresh = null
   }
 
-  return create<AuthState>((set, get) => ({
-    user: null,
-    sessionRevision: 0,
-    session: null,
-    status: 'idle',
-    message: null,
-    isSigningOut: false,
-    signOutError: null,
+  //Отсоединяет локальное поколение и запрещает его повторное принятие.
+  function detachSession(): void {
+    ignoredSessionId = sessionMarker?.id ?? ignoredSessionId
+    sessionMarker = null
+  }
 
-    //Обновляет пользователя после завершения предыдущей сессии.
-    setUser: (user) => {
-      if (pendingLogout) return
+  //Уведомляет вкладки без прерывания успешной серверной операции.
+  function publish(message: AuthSessionMessage): void {
+    try {
+      coordinator?.publish(message)
+    } catch {
+      //Пропущенное сообщение можно восстановить запросом к другой вкладке.
+    }
+  }
 
-      invalidateRefresh()
-      resetPlayback()
-      set({ user, session: null, sessionRevision: revision, signOutError: null })
-    },
-
-    //Очищает сообщения авторизации.
-    clearFeedback: () =>
-      set({ status: 'idle', message: null }),
-
-    //Выполняет вход и обновляет сессию авторизации.
-    signIn: async (payload) => {
+  const store = create<AuthState>((set, get) => {
+    //Выполняет вход или регистрацию под общей блокировкой.
+    async function authenticate(
+      request: () => Promise<AuthResult>,
+      successMessage: string,
+      errorMessage: string,
+    ): Promise<boolean> {
       if (pendingLogout || authenticationInProgress) return false
 
       authenticationInProgress = true
       set({ status: 'loading', message: null })
 
       try {
-        const result = await authService.signIn(payload)
+        return await runExclusive(async () => {
+          const previousMarker = coordinator?.getMarker() ?? null
+          const reservedMarker = coordinator
+            ? { id: crypto.randomUUID(), version: 0 }
+            : null
 
-        if (!result.ok) {
-          set({
-            status: 'error',
-            message: result.message,
-          })
-          return false
-        }
+          //Резервирует поколение до изменения общей Cookie.
+          if (reservedMarker) coordinator?.setMarker(reservedMarker)
 
-        invalidateRefresh()
-        resetPlayback()
+          try {
+            const result = await request()
 
-        set({
-          sessionRevision: revision,
-          user: result.user,
-          session: result.session ?? null,
-          status: 'success',
-          message: 'Signed in successfully.',
-          signOutError: null,
-        })
+            if (!result.ok) {
+              if (coordinator) {
+                const code = result.statusCode
 
-        return true
-      } catch {
-        set({
-          status: 'error',
-          message: 'Unable to sign in. Please try again.',
-        })
-        return false
-      } finally {
-        authenticationInProgress = false
-      }
-    },
+                if (typeof code === 'number' && code >= 400 && code < 500) {
+                  coordinator.setMarker(previousMarker)
 
-    //Регистрирует пользователя и обновляет сессию авторизации.
-    signUp: async (payload) => {
-      if (pendingLogout || authenticationInProgress) return false
+                  //Предыдущая вкладка могла сменить аккаунт до получения блокировки.
+                  if (sessionMarker && !belongsToSharedSession()) {
+                    get().clearLocalSession()
+                  }
+                } else {
+                  //Неопределённый ответ не подтверждает сохранность прежней Cookie.
+                  coordinator.setMarker(null)
+                  get().clearLocalSession()
+                }
+              }
 
-      authenticationInProgress = true
-      set({ status: 'loading', message: null })
-
-      try {
-        const result = await authService.signUp(payload)
-
-        if (!result.ok) {
-          set({
-            status: 'error',
-            message: result.message,
-          })
-          return false
-        }
-
-        invalidateRefresh()
-        resetPlayback()
-
-        set({
-          sessionRevision: revision,
-          user: result.user,
-          session: result.session ?? null,
-          status: 'success',
-          message: 'Account created successfully.',
-          signOutError: null,
-        })
-
-        return true
-      } catch {
-        set({
-          status: 'error',
-          message: 'Unable to register. Please try again.',
-        })
-        return false
-      } finally {
-        authenticationInProgress = false
-      }
-    },
-
-    //Обновляет токены текущего пользователя без сброса воспроизведения.
-    refreshSession: () => {
-      if (refreshBlocked) return Promise.resolve(false)
-
-      if (pendingRefresh) {
-        return pendingRefresh
-      }
-
-      const { user, session } = get()
-
-      if (!user || !session) {
-        return Promise.resolve(false)
-      }
-
-      const currentRevision = revision
-
-      //Выполняет обновление и проверяет принадлежность результата текущей сессии.
-      async function performRefresh(): Promise<boolean> {
-        try {
-          const result = await authService.refresh()
-
-          if (revision !== currentRevision) {
-            return false
-          }
-
-          if (!result.ok) {
-            if (result.statusCode === 401 && !get().isSigningOut) {
-              get().clearLocalSession()
+              set({ status: 'error', message: result.message })
+              return false
             }
 
-            return false
+            if (coordinator && !result.session) {
+              throw new Error('Authentication session is missing')
+            }
+
+            const marker = reservedMarker
+              ? { ...reservedMarker, version: 1 }
+              : null
+
+            coordinator?.setMarker(marker)
+
+            invalidateRefresh()
+            resetPlayback()
+            detachSession()
+            sessionMarker = marker
+
+            set({
+              sessionRevision: revision,
+              user: result.user,
+              session: result.session ?? null,
+              status: 'success',
+              message: successMessage,
+              signOutError: null,
+            })
+
+            if (coordinator && marker && result.session) {
+              publish({
+                type: 'session',
+                marker,
+                userId: result.user.id,
+                session: result.session,
+              })
+            }
+
+            return true
+          } catch (error) {
+            if (coordinator) {
+              try {
+                coordinator.setMarker(null)
+              } finally {
+                get().clearLocalSession()
+              }
+            }
+            throw error
           }
-
-          if (result.user.id !== user?.id || !result.session) {
-            if (!get().isSigningOut) get().clearLocalSession()
-            return false
-          }
-
-          set({ session: result.session })
-          return true
-        } catch {
-          return false
-        }
+        })
+      } catch {
+        set({ status: 'error', message: errorMessage })
+        return false
+      } finally {
+        authenticationInProgress = false
       }
+    }
 
-      const operation = Promise.resolve().then(performRefresh).finally(() => {
-        if (pendingRefresh === operation) {
-          pendingRefresh = null
-        }
-      })
+    return {
+      user: null,
+      sessionRevision: 0,
+      session: null,
+      status: 'idle',
+      message: null,
+      isSigningOut: false,
+      signOutError: null,
 
-      pendingRefresh = operation
-      return operation
-    },
+      //Обновляет локального пользователя после завершения предыдущей сессии.
+      setUser: (user) => {
+        if (pendingLogout) return
 
-    //Очищает локальную сессию без вызова серверного Logout.
-    clearLocalSession: () => {
-      if (pendingLogout) return
+        invalidateRefresh()
+        resetPlayback()
+        detachSession()
+        set({ user, session: null, sessionRevision: revision, signOutError: null })
+      },
 
-      invalidateRefresh()
-      resetPlayback()
+      //Очищает сообщения авторизации.
+      clearFeedback: () => set({ status: 'idle', message: null }),
 
-      set({
-        user: null,
-        sessionRevision: revision,
-        session: null,
-        status: 'idle',
-        message: null,
-        isSigningOut: false,
-        signOutError: null,
-      })
-    },
+      //Выполняет вход пользователя.
+      signIn: (payload) =>
+        authenticate(
+          () => authService.signIn(payload),
+          'Signed in successfully.',
+          'Unable to sign in. Please try again.',
+        ),
 
-    //Завершает воспроизведение и отзывает текущую сессию на сервере.
-    signOut: () => {
-      if (pendingLogout) return pendingLogout
+      //Регистрирует пользователя и выполняет вход.
+      signUp: (payload) =>
+        authenticate(
+          () => authService.signUp(payload),
+          'Account created successfully.',
+          'Unable to register. Please try again.',
+        ),
 
-      if (authenticationInProgress) {
-        set({ signOutError: 'Please wait until authentication finishes.' })
-        return Promise.resolve(false)
-      }
-
-      const currentRevision = revision
-
-      async function performLogout(): Promise<boolean> {
+      //Возвращает токен только своего поколения браузерной сессии.
+      getAccessToken: () => {
         try {
-          //Старый токен сохраняется до отправки событий прослушивания.
-          resetPlayback()
-          await drainPlaybackEvents(currentRevision)
-
-          //Запрещает новые Refresh и ожидает уже начатую ротацию.
-          refreshBlocked = true
-          await pendingRefresh
-
-          await authService.logout()
-
-          //Очищает локальную сессию только после подтверждения сервера.
-          invalidateRefresh()
-          set({
-            user: null,
-            sessionRevision: revision,
-            session: null,
-            status: 'idle',
-            message: null,
-            signOutError: null,
-          })
-          return true
+          if (coordinator) {
+            const sharedMarker = coordinator.getMarker()
+            if (!sessionMarker || sharedMarker?.id !== sessionMarker.id) return null
+          }
+          return get().session?.accessToken ?? null
         } catch {
-          set({ signOutError: 'Unable to sign out. Please try again.' })
-          return false
-        } finally {
-          refreshBlocked = false
+          return null
         }
+      },
+
+      //Обновляет токены без сброса воспроизведения.
+      refreshSession: () => {
+        if (refreshBlocked) return Promise.resolve(false)
+        if (pendingRefresh) return pendingRefresh
+
+        const { user, session } = get()
+        if (!user || !session) return Promise.resolve(false)
+
+        const currentRevision = revision
+        const currentUserId = user.id
+        const originalToken = session.accessToken
+
+        //Ожидает токен другой вкладки после получения общей блокировки.
+        function waitForPeer(marker: AuthSessionMarker): Promise<void> {
+          if (!coordinator || hasCurrentSessionVersion()) {
+            return Promise.resolve()
+          }
+
+          return new Promise<void>((resolve) => {
+            const unsubscribe = store.subscribe(() => {
+              if (revision !== currentRevision ||
+                isSameSessionMarker(sessionMarker, marker)) {
+                finish()
+              }
+            })
+
+            const timer = setTimeout(finish, PEER_RESPONSE_TIMEOUT_MS)
+
+            function finish() {
+              clearTimeout(timer)
+              unsubscribe()
+              resolve()
+            }
+
+            publish({ type: 'request', marker })
+          })
+        }
+
+        //Проверяет поколение повторно уже внутри общей блокировки.
+        async function performRefresh(): Promise<boolean> {
+          try {
+            return await runExclusive(async () => {
+              if (revision !== currentRevision) return false
+
+              if (!belongsToSharedSession()) {
+                get().clearLocalSession()
+                return false
+              }
+
+              const marker = coordinator?.getMarker() ?? null
+
+              if (marker && !hasCurrentSessionVersion()) {
+                await waitForPeer(marker)
+
+                if (revision !== currentRevision) return false
+                if (!belongsToSharedSession()) {
+                  get().clearLocalSession()
+                  return false
+                }
+              }
+
+              //Не выполняет новую ротацию, если вкладка уже получила новый токен.
+              if (
+                coordinator &&
+                hasCurrentSessionVersion() &&
+                get().session?.accessToken !== originalToken &&
+                get().session !== null
+              ) {
+                return true
+              }
+
+              //Оставляет признак незавершённой ротации на случай закрытия вкладки.
+              if (coordinator && marker) {
+                coordinator.setMarker({ ...marker, version: 0 })
+              }
+
+              let result: AuthResult
+
+              try {
+                result = await authService.refresh()
+              } catch {
+                if (coordinator && marker) {
+                  coordinator.setMarker(get().isSigningOut ? marker : null)
+                  if (revision === currentRevision && !get().isSigningOut) {
+                    get().clearLocalSession()
+                  }
+                }
+                return false
+              }
+
+              if (!result.ok) {
+                const code = result.statusCode
+                const invalidateShared = code === 401 || code == null || code >= 500
+
+                if (coordinator && marker) {
+                  //Logout может безопасно отозвать цепочку даже по старой Refresh Cookie.
+                  coordinator.setMarker(
+                    invalidateShared && !get().isSigningOut ? null : marker,
+                  )
+                }
+
+                if (revision === currentRevision && !get().isSigningOut &&
+                  (code === 401 || (coordinator && invalidateShared))) {
+                  get().clearLocalSession()
+                }
+
+                return false
+              }
+
+              if (result.user.id !== currentUserId || !result.session) {
+                coordinator?.setMarker(null)
+                if (revision === currentRevision && !get().isSigningOut) {
+                  get().clearLocalSession()
+                }
+                return false
+              }
+
+              if (coordinator && marker) {
+                const nextMarker = { ...marker, version: marker.version + 1 }
+                coordinator.setMarker(nextMarker)
+
+                //Публикует результат для других вкладок, даже если локальная сессия уже закрыта.
+                if (revision === currentRevision) {
+                  sessionMarker = nextMarker
+                  set({ session: result.session })
+                }
+
+                publish({
+                  type: 'session',
+                  marker: nextMarker,
+                  userId: currentUserId,
+                  session: result.session,
+                })
+              } else if (revision === currentRevision) {
+                set({ session: result.session })
+              }
+
+              return revision === currentRevision
+            })
+          } catch {
+            return false
+          }
+        }
+
+        const operation = Promise.resolve().then(performRefresh).finally(() => {
+          if (pendingRefresh === operation) pendingRefresh = null
+        })
+
+        pendingRefresh = operation
+        return operation
+      },
+
+      //Очищает локальную сессию без вызова серверного Logout.
+      clearLocalSession: () => {
+        if (pendingLogout) return
+
+        invalidateRefresh()
+        resetPlayback()
+        detachSession()
+
+        set({
+          user: null,
+          sessionRevision: revision,
+          session: null,
+          status: 'idle',
+          message: null,
+          isSigningOut: false,
+          signOutError: null,
+        })
+      },
+
+      //Завершает воспроизведение и отзывает текущую сессию на сервере.
+      signOut: () => {
+        if (pendingLogout) return pendingLogout
+
+        if (authenticationInProgress) {
+          set({ signOutError: 'Please wait until authentication finishes.' })
+          return Promise.resolve(false)
+        }
+
+        const currentRevision = revision
+        const sessionId = sessionMarker?.id
+
+        async function performLogout(): Promise<boolean> {
+          try {
+            //Сохраняет токен до отправки событий прослушивания.
+            resetPlayback()
+            await drainPlaybackEvents(currentRevision)
+
+            //Ожидает уже начатую локальную ротацию без удержания общей блокировки.
+            refreshBlocked = true
+            await pendingRefresh
+
+            await runExclusive(async () => {
+              const sharedMarker = coordinator?.getMarker() ?? null
+
+              //Не отзывает Cookie нового аккаунта из устаревшей вкладки.
+              if (!coordinator ||
+                (sessionId && sharedMarker?.id === sessionId && sharedMarker.version > 0)) {
+                await authService.logout()
+                coordinator?.setMarker(null)
+              }
+
+              invalidateRefresh()
+              detachSession()
+
+              set({
+                user: null,
+                sessionRevision: revision,
+                session: null,
+                status: 'idle',
+                message: null,
+                signOutError: null,
+              })
+            })
+
+            return true
+          } catch {
+            set({ signOutError: 'Unable to sign out. Please try again.' })
+            return false
+          } finally {
+            refreshBlocked = false
+          }
+        }
+
+        const operation = Promise.resolve().then(performLogout).finally(() => {
+          if (pendingLogout === operation) {
+            pendingLogout = null
+            set({ isSigningOut: false })
+          }
+        })
+
+        pendingLogout = operation
+        set({ isSigningOut: true, signOutError: null })
+        return operation
+      },
+    }
+  })
+
+  //Принимает только сообщения актуального поколения браузерной сессии.
+  function handleSessionMessage(message: AuthSessionMessage): void {
+    if (message.marker.version === 0 || authenticationInProgress || refreshBlocked) return
+
+    const { user, session, signOutError } = store.getState()
+
+    if (message.type === 'request') {
+      if (user && session && isSameSessionMarker(sessionMarker, message.marker)) {
+        publish({
+          type: 'session',
+          marker: message.marker,
+          userId: user.id,
+          session,
+        })
       }
+      return
+    }
 
-      //Регистрирует одну операцию Logout до запуска асинхронных действий.
-      const operation = Promise.resolve().then(performLogout).finally(() => {
-        if (pendingLogout === operation) {
-          pendingLogout = null
-          set({ isSigningOut: false })
-        }
-      })
+    if (ignoredSessionId === message.marker.id) return
 
-      pendingLogout = operation
-      set({ isSigningOut: true, signOutError: null })
-      return operation
-    },
-  }))
+    if (sessionMarker?.id === message.marker.id) {
+      if (user?.id !== message.userId ||
+        message.marker.version <= sessionMarker.version) return
+
+      sessionMarker = message.marker
+      store.setState({ session: message.session })
+      return
+    }
+
+    //Не переключает аккаунт во время завершения предыдущей сессии.
+    if (pendingLogout || signOutError) return
+
+    invalidateRefresh()
+    resetPlayback()
+    detachSession()
+    sessionMarker = message.marker
+
+    store.setState({
+      user: { id: message.userId },
+      session: message.session,
+      sessionRevision: revision,
+      status: 'success',
+      message: null,
+      signOutError: null,
+    })
+  }
+
+  //Инвалидирует устаревшую вкладку и запрашивает актуальное состояние.
+  function handleMarkerChange(marker: AuthSessionMarker | null): void {
+    //Незавершённый вход может закончиться подтверждённой ошибкой.
+    if (marker?.version === 0 || authenticationInProgress || pendingLogout) return
+
+    if (
+      sessionMarker &&
+      (!marker || sessionMarker.id !== marker.id)
+    ) {
+      store.getState().clearLocalSession()
+    }
+
+    if (marker && ignoredSessionId !== marker.id &&
+      !isSameSessionMarker(sessionMarker, marker)) {
+      publish({ type: 'request', marker })
+    }
+  }
+
+  //Подключает обмен сообщениями при создании хранилища.
+  if (coordinator) {
+    try {
+      coordinator.subscribe(handleSessionMessage, handleMarkerChange)
+      coordinationReady = true
+      handleMarkerChange(coordinator.getMarker())
+    } catch {
+      //При отсутствии координации серверные операции не выполняются.
+      coordinationReady = false
+    }
+  }
+
+  return store
 }
 
 //Создание единственного экземпляра Store для приложения.
@@ -299,11 +599,12 @@ export const useAuthStore = createAuthStore(
   dependencies.authService,
   () => dependencies.playerEngine.reset(),
   waitForPlaybackEvents,
+  createAuthSessionCoordinator(),
 )
 
 //Предоставляет актуальный Access Token.
 function getAccessToken(): string | null {
-  return useAuthStore.getState().session?.accessToken ?? null
+  return useAuthStore.getState().getAccessToken()
 }
 
 //Предоставление токена для общего HTTP-клиента.
@@ -311,6 +612,7 @@ setAccessTokenProvider(getAccessToken)
 
 //Предоставление токена для отправки статистики прослушивания.
 setPlaybackAccessTokenProvider(getAccessToken)
+
 //Регистрирует обновление сессии и источник идентичности пользователя.
 setSessionRefreshProvider(
   () => useAuthStore.getState().refreshSession(),
