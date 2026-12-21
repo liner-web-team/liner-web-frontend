@@ -1,0 +1,196 @@
+/* Home screen (SCRUM-162) — scoped with .hm- prefix, builds on dashboard.css (.ln-*) */
+
+.hm-sr {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}
+
+/* Accent word in two-tone titles: "Your <Mixes>" */
+.hm-accent { color: var(--ln-accent); }
+.hm-demo-badge {
+  display: inline-flex; align-items: center; padding: 3px 9px; border-radius: 999px;
+  background: var(--ln-accent-soft); color: var(--ln-accent-ink); font-size: 11px; font-weight: 700;
+  letter-spacing: .04em; text-transform: uppercase;
+}
+
+/* Section heading — large two-tone title, no icon (Liner desktop style) */
+.hm-section__title { font-size: 28px; font-weight: 700; letter-spacing: -.02em; margin-bottom: 16px; display: block; }
+
+/* Extra line on album cards (e.g. save count) */
+.ln-card__meta { display: inline-flex; align-items: center; gap: 4px; color: var(--ln-muted); font-size: 12px; margin-top: 2px; }
+
+/* Your Mixes — like DailyMixCard in Liner desktop: 175px cover, gap 28px, text under it */
+.hm-mixes { gap: 28px; }
+.hm .hm-mix {
+  --size: 175px;
+  flex: 0 0 var(--size); width: var(--size); display: flex; flex-direction: column;
+  border: 0; padding: 0; background: none; text-align: left; color: var(--ln-ink);
+  scroll-snap-align: start;
+}
+.hm-mix__cover {
+  position: relative; isolation: isolate; display: block; width: 100%; aspect-ratio: 1;
+  border-radius: 8px; overflow: hidden; margin-bottom: 8px; box-shadow: var(--ln-shadow);
+}
+.hm-mix__art { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: filter .3s; }
+.hm-mix:hover .hm-mix__art { filter: brightness(1.15); }
+.hm-mix.is-active .hm-mix__cover { outline: 3px solid var(--ln-ink); outline-offset: 2px; }
+/* 45° colour wash, like desktop's linear-gradient(45deg, color1, rgba(0,0,0,.2)) */
+.hm-mix__wash { position: absolute; inset: 0; background: linear-gradient(45deg, hsl(var(--mix-hue) 65% 35% / .85) 0%, rgba(0, 0, 0, .2) 100%); }
+/* Dot pattern over the cover + small logo, like desktop mix artwork */
+.hm-mix__dots {
+  position: absolute; inset: 0;
+  background-image: radial-gradient(circle, rgba(255, 255, 255, .35) 1.1px, transparent 1.5px);
+  background-size: 7px 7px; mix-blend-mode: overlay;
+}
+.hm-mix__logo {
+  position: absolute; top: 10px; left: 10px; width: 20px; height: 20px; border-radius: 6px;
+  display: grid; place-items: center; background: rgba(255, 255, 255, .9); color: var(--ln-ink);
+  font-size: 12px; font-weight: 800;
+}
+.hm-mix__label, .hm-mix__number { position: absolute; color: #fff; line-height: .8; font-stretch: 125%; }
+.hm-mix__label { left: 12px; bottom: 14px; font-size: 34px; font-weight: 800; letter-spacing: -.04em; }
+.hm-mix__number { right: 12px; bottom: 14px; font-size: 52px; font-weight: 600; letter-spacing: -.02em; opacity: .95; }
+.hm-mix__title { font-size: 14px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hm-mix__desc { font-size: 13px; color: var(--ln-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hm-mix__play {
+  position: absolute; top: 10px; right: 10px; width: 34px; height: 34px; border-radius: 50%;
+  display: grid; place-items: center; background: #fff; color: var(--ln-ink);
+  opacity: 0; transform: scale(.9); transition: opacity .15s, transform .15s;
+}
+.hm-mix:hover .hm-mix__play, .hm-mix:focus-visible .hm-mix__play { opacity: 1; transform: none; }
+
+/* My Wave hero — top of the home screen */
+.hm-section--wave { margin-bottom: 36px; }
+.hm-hero { position: relative; isolation: isolate; padding: 4px 0 8px; min-height: 230px; }
+.hm-hero__title {
+  margin: 0 0 22px; font-size: clamp(64px, 7.5vw, 112px); font-weight: 800; line-height: .88; letter-spacing: -.045em;
+}
+.hm-hero__title span { display: block; }
+.hm-hero__actions { display: flex; gap: 8px; }
+.hm .hm-hero__play {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-width: 150px;
+  border: 0; border-radius: 10px; padding: 9px 22px; font-weight: 600;
+  background: var(--ln-accent-soft); color: var(--ln-accent-ink); transition: background .15s;
+}
+.hm .hm-hero__play:hover { background: rgba(107, 92, 255, .26); }
+.hm .hm-hero__tune {
+  display: grid; place-items: center; width: 42px; border: 0; border-radius: 10px;
+  background: rgba(42, 34, 80, .07); color: var(--ln-ink);
+}
+.hm .hm-hero__tune:hover, .hm .hm-hero__tune.is-on { background: rgba(42, 34, 80, .14); }
+.hm-hero__moods { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.hm .hm-chip {
+  border: 1px solid rgba(42, 34, 80, .14); background: rgba(255, 255, 255, .6); color: var(--ln-ink);
+  padding: 7px 14px; border-radius: 999px; font-size: 13px;
+}
+.hm .hm-chip:hover { background: #fff; }
+.hm .hm-chip.is-on { background: var(--ln-accent); border-color: var(--ln-accent); color: #fff; font-weight: 600; }
+/* Halftone blob on the right, like the dotted artwork in Liner desktop */
+.hm-hero__dots {
+  position: absolute; z-index: -1; top: -30px; right: 0; width: 52%; height: calc(100% + 30px); pointer-events: none;
+  background-image: radial-gradient(circle, rgba(107, 92, 255, .75) 1.7px, transparent 2.2px);
+  background-size: 9px 9px;
+  -webkit-mask-image: radial-gradient(ellipse 48% 42% at 60% 48%, #000 15%, transparent 72%);
+  mask-image: radial-gradient(ellipse 48% 42% at 60% 48%, #000 15%, transparent 72%);
+  animation: hm-breathe 6s ease-in-out infinite alternate;
+}
+@keyframes hm-breathe { from { transform: scale(.96); opacity: .8; } to { transform: scale(1.04); opacity: 1; } }
+.hm-hero__note {
+  position: absolute; right: 0; bottom: 4px; margin: 0; display: flex; align-items: center; gap: 8px;
+  padding: 5px 12px 5px 6px; border-radius: 999px; background: rgba(255, 255, 255, .7);
+  font-size: 12px; color: var(--ln-muted);
+}
+.hm-hero-skel { height: 230px; border-radius: 22px; }
+
+/* Listening right now — plain song rows in columns */
+.hm-chart {
+  list-style: none; margin: 0; padding: 0;
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 360px), 1fr)); gap: 2px 20px;
+}
+.hm-chart__item { min-width: 0; }
+
+/* Friends */
+.hm-friends { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 14px; }
+.hm-friend {
+  display: flex; gap: 14px; align-items: flex-start; text-align: left; padding: 16px;
+  border-radius: 20px; background: var(--ln-panel); border: 1px solid var(--ln-panel-border);
+  box-shadow: var(--ln-shadow); transition: transform .15s, background .15s; min-width: 0;
+}
+.hm-friend:hover { transform: translateY(-2px); background: rgba(255, 255, 255, .85); }
+.hm-friend__avatar {
+  position: relative; flex-shrink: 0; width: 48px; height: 48px; border-radius: 50%;
+  display: grid; place-items: center; color: #fff; font-weight: 700;
+}
+.hm-friend__live {
+  position: absolute; right: 0; bottom: 0; width: 13px; height: 13px; border-radius: 50%;
+  background: #22c55e; border: 2px solid #fff; animation: hm-pulse 1.6s ease-in-out infinite;
+}
+@keyframes hm-pulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(34, 197, 94, .5); } 50% { box-shadow: 0 0 0 6px rgba(34, 197, 94, 0); } }
+.hm-friend__text { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
+.hm-friend__name { font-weight: 700; }
+.hm-friend__status { font-size: 12px; color: var(--ln-muted); }
+.hm-friend__status.is-now { color: #16a34a; font-weight: 600; }
+.hm-friend__song { display: flex; align-items: center; gap: 10px; margin-top: 8px; min-width: 0; }
+.hm-friend__song img { width: 40px; height: 40px; border-radius: 6px; flex-shrink: 0; }
+.hm-friend__song > span { display: flex; flex-direction: column; min-width: 0; }
+.hm-friend__title, .hm-friend__artist { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hm-friend__title { font-size: 14px; font-weight: 600; }
+.hm-friend__artist { font-size: 12px; color: var(--ln-muted); }
+
+/* ---------- Responsive (same breakpoints as dashboard.css) ---------- */
+@media (min-width: 1600px) {
+  .hm .hm-mix { --size: 190px; }
+}
+
+@media (max-width: 1024px) {
+  .hm-hero__dots { width: 60%; }
+}
+
+@media (max-width: 900px) {
+  .hm-section__title { font-size: 24px; }
+  .hm-hero { min-height: 0; padding-bottom: 48px; }
+  .hm-hero__note { left: 0; right: auto; }
+}
+
+@media (max-width: 720px) {
+  .hm-hero__title { font-size: 64px; margin-bottom: 18px; }
+  .hm-hero__dots { width: 75%; opacity: .7; }
+  .hm-section--wave { margin-bottom: 28px; }
+  .hm-chart { grid-template-columns: 1fr; }
+  .hm .hm-mix { --size: 150px; }
+  .hm-mixes { gap: 16px; }
+  .hm-mix__label { font-size: 28px; }
+  .hm-mix__number { font-size: 42px; }
+  .hm-friends { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
+}
+
+@media (max-width: 480px) {
+  .hm-section__title { font-size: 22px; }
+  .hm-hero__title { font-size: 54px; }
+  .hm-hero__actions .hm-hero__play { flex: 1; }
+  .hm-hero__note { padding-right: 6px; }
+  .hm-hero__note > span:last-child { display: none; } /* the badge alone is enough on small screens */
+  .hm .hm-mix { --size: 136px; }
+  .hm-mixes { gap: 12px; }
+  .hm-friends { grid-template-columns: 1fr; }
+  .hm-friend { padding: 12px; border-radius: 16px; }
+}
+
+@media (max-width: 360px) {
+  .hm .hm-mix { --size: 120px; }
+  .hm-mix__label { font-size: 24px; }
+  .hm-mix__number { font-size: 36px; }
+  .hm-hero__title { font-size: 46px; }
+}
+
+/* Touch screens: show play button on mixes, no hover lift */
+@media (hover: none) and (pointer: coarse) {
+  .hm-mix__play { opacity: 1; transform: none; width: 30px; height: 30px; }
+  .hm-friend:hover { transform: none; }
+  .hm-mix:hover .hm-mix__art { filter: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hm-hero__dots, .hm-friend__live { animation: none; }
+  .hm-mix__art, .hm-friend { transition: none; }
+}
