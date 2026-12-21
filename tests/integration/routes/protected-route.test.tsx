@@ -10,6 +10,17 @@ import { dependencies } from '../../../src/config/dependencies'
 import ProtectedRoute from '../../../src/routes/ProtectedRoute'
 import { useAuthStore } from '../../../src/store/auth.store'
 
+//Изолирует браузерную блокировку, сохраняя реальную логику Auth Store.
+vi.mock('../../../src/services/auth/auth-session-coordinator', async (importOriginal) => {
+  const original = await importOriginal<typeof import('../../../src/services/auth/auth-session-coordinator')>()
+  const { createCoordinatorHub } = await import('../../helpers/auth-coordinator.fixture')
+
+  return {
+    ...original,
+    createAuthSessionCoordinator: () => createCoordinatorHub().create(),
+  }
+})
+
 function renderProtectedRoute() {
   render(
     <MemoryRouter initialEntries={['/library']}>
@@ -27,12 +38,24 @@ function renderProtectedRoute() {
   )
 }
 
-function authenticate() {
-  useAuthStore.getState().setUser({
-    id: 'user-1',
-    name: 'Test User',
-    email: 'test@example.com',
+async function authenticate() {
+  vi.spyOn(dependencies.authService, 'signIn').mockResolvedValueOnce({
+    ok: true,
+    user: {
+      id: 'user-1',
+      name: 'Test User',
+      email: 'test@example.com',
+    },
+    session: {
+      accessToken: 'test-access-token',
+      accessTokenExpiresAt: '2030-01-01T00:00:00.000Z',
+    },
   })
+
+  expect(await useAuthStore.getState().signIn({
+    email: 'test@example.com',
+    password: 'password123',
+  })).toBe(true)
 }
 
 //Открывает меню аккаунта и запускает Logout.
@@ -59,8 +82,8 @@ describe('ProtectedRoute', () => {
     expect(screen.queryByText('Music library')).not.toBeInTheDocument()
   })
 
-  it('allows authenticated users to access protected pages', () => {
-    authenticate()
+  it('allows authenticated users to access protected pages', async () => {
+    await authenticate()
     renderProtectedRoute()
 
     expect(screen.getByText('Music library')).toBeInTheDocument()
@@ -72,7 +95,7 @@ describe('ProtectedRoute', () => {
     const response = new Promise<void>((resolve) => { finish = resolve })
     const logout = vi.spyOn(dependencies.authService, 'logout').mockReturnValue(response)
     const user = userEvent.setup()
-    authenticate()
+    await authenticate()
     renderProtectedRoute()
 
     try {
@@ -102,7 +125,7 @@ describe('ProtectedRoute', () => {
       .mockResolvedValueOnce(undefined)
 
     const user = userEvent.setup()
-    authenticate()
+    await authenticate()
     renderProtectedRoute()
 
     await clickSignOut(user)
