@@ -1,8 +1,8 @@
 // Левая часть страницы входа в стиле главного экрана:
 // крупный двухцветный заголовок, точечный узор и «пластинка» с настроениями.
 
-import { LanguageSelect } from './LanguageSelect'
-import { LinerLogo } from './LinerLogo'
+import { LanguageSelect } from "./LanguageSelect";
+import { LinerLogo } from "./LinerLogo";
 
 export function AuthLeftPanel() {
   return (
@@ -16,10 +16,11 @@ export function AuthLeftPanel() {
 
       <div className="auth-left__copy">
         <h1 className="auth-left__title">
-          <span>Your music,</span>{' '}
-          <span className="auth-accent">your way</span>
+          <span>Your music,</span> <span className="auth-accent">your way</span>
         </h1>
-        <p className="auth-left__subtitle">Mixes, Wave and friends — all in one player.</p>
+        <p className="auth-left__subtitle">
+          Mixes, Wave and friends — all in one player.
+        </p>
       </div>
 
       <div className="auth-left__art" aria-hidden="true">
@@ -28,7 +29,7 @@ export function AuthLeftPanel() {
         <div className="auth-orbit auth-orbit--sm" />
         <div className="auth-disc">
           <span className="auth-disc__ring" />
-          <span className="auth-disc__core">L</span>
+          <span className="auth-disc__core">Liner</span>
         </div>
         <span className="auth-wave auth-wave--left" />
         <span className="auth-wave auth-wave--right" />
@@ -38,5 +39,5 @@ export function AuthLeftPanel() {
         <span className="auth-pill auth-pill--d">ALBUMS</span>
       </div>
     </aside>
-  )
+  );
 }

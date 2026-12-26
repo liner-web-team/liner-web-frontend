@@ -30,3 +30,25 @@ export interface CatalogTrack {
 export interface CatalogSearchResponse {
   items: CatalogTrack[]
 }
+
+
+//Что можно искать, кроме песен
+export type CardKind = 'artist' | 'album' | 'playlist'
+
+//Одна карточка в результатах: исполнитель, альбом или плейлист
+export interface CatalogCard {
+  id: string
+  type: CardKind
+  //Имя есть у исполнителя, а название — у альбома и плейлиста
+  name?: string
+  title?: string
+  artists?: CatalogArtist[]
+  author?: string
+  year?: number
+  cover?: CatalogCover
+}
+
+//Ответ сервера со списком карточек
+export interface CatalogCardsResponse {
+  items: CatalogCard[]
+}

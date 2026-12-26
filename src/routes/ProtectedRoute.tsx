@@ -9,6 +9,19 @@ export default function ProtectedRoute() {
   const isSigningOut = useAuthStore((state) => state.isSigningOut)
   const signOutError = useAuthStore((state) => state.signOutError)
   const signOut = useSignOut()
+  const restoring = useAuthStore((state) => state.restoring)
+
+  //Пока проверяется сохранённая сессия, показываем загрузку, а не страницу входа
+  if (restoring && !isAuthenticated) {
+    return (
+      <main className="flex min-h-screen items-center justify-center bg-bg-canvas p-6 text-center">
+        <p className="text-sm font-medium text-text-primary" role="status">
+          Checking your session…
+        </p>
+      </main>
+    )
+  }
+
 
   //Скрывает защищённые страницы до завершения Logout.
   if (isSigningOut) {

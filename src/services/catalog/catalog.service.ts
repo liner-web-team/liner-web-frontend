@@ -6,4 +6,6 @@ import type { ICatalogService } from '../../interfaces/catalog-service.interface
 
 export const catalogService: ICatalogService = {
   searchTracks: catalogApi.searchTracks,
+    //Поиск исполнителей, альбомов и плейлистов
+    searchCards: catalogApi.searchCards,
 }

@@ -70,10 +70,18 @@ export function createSearchStore(catalogService: ICatalogService) {
           return
         }
 
-        set({
-          results: mapCatalogTracksToSongs(response.items),
-          status: 'success',
-        })
+               //Песни из SoundCloud (id начинается с «sc:») можно слушать, ставим их первыми
+               const songs = mapCatalogTracksToSongs(response.items)
+               const isPlayable = (song: Song) => song.id.startsWith('sc:')
+       
+               set({
+                 results: [
+                   ...songs.filter(isPlayable),
+                   ...songs.filter((song) => !isPlayable(song)),
+                 ],
+                 status: 'success',
+               })
+               
       } catch (error) {
         if (currentRevision !== revision) {
           return

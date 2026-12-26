@@ -49,6 +49,10 @@ type AuthState = {
   refreshSession: () => Promise<boolean>
   isSigningOut: boolean
   signOutError: string | null
+    //true, пока приложение проверяет сохранённую сессию после перезагрузки
+    restoring: boolean
+    //Возвращает пользователя в аккаунт после перезагрузки страницы
+    restoreSession: () => Promise<void>
   clearLocalSession: () => void
   signOut: () => Promise<boolean>
   getAccessToken: () => string | null
@@ -121,6 +125,14 @@ export function createAuthStore(
       coordinator?.publish(message)
     } catch {
       //Пропущенное сообщение можно восстановить запросом к другой вкладке.
+    }
+  }
+  //Проверяет, был ли выполнен вход до перезагрузки страницы
+  function hasSavedSession(): boolean {
+    try {
+      return Boolean(coordinator?.getMarker())
+    } catch {
+      return false
     }
   }
 
@@ -232,6 +244,9 @@ export function createAuthStore(
       message: null,
       isSigningOut: false,
       signOutError: null,
+
+      //Если вход был, приложение начинает с проверки сессии
+      restoring: hasSavedSession(),
 
       //Обновляет локального пользователя после завершения предыдущей сессии.
       setUser: (user) => {
@@ -425,6 +440,54 @@ export function createAuthStore(
 
         pendingRefresh = operation
         return operation
+      },
+      //После перезагрузки просит у сервера новый токен по Cookie
+      restoreSession: async () => {
+        try {
+          if (!coordinator) return
+
+          //Только одна вкладка браузера одновременно обновляет сессию
+          await runExclusive(async () => {
+            const marker = coordinator.getMarker()
+
+            //Восстанавливать нечего, или другая вкладка уже поделилась сессией
+            if (!marker || marker.version === 0 || get().user) return
+
+            //Версия 0 означает «токен прямо сейчас обновляется»
+            coordinator.setMarker({ ...marker, version: 0 })
+            const result = await authService.refresh()
+
+            //Сервер отказал: пользователю нужно войти заново
+            if (!result.ok || !result.session) {
+              coordinator.setMarker(null)
+              return
+            }
+
+            //Сервер согласился: сохраняем пользователя и новый токен
+            const nextMarker = { ...marker, version: marker.version + 1 }
+            coordinator.setMarker(nextMarker)
+            invalidateRefresh()
+            sessionMarker = nextMarker
+
+            set({
+              user: result.user,
+              session: result.session,
+              sessionRevision: revision,
+            })
+
+            //Сообщаем другим открытым вкладкам о новом токене
+            publish({
+              type: 'session',
+              marker: nextMarker,
+              userId: result.user.id,
+              session: result.session,
+            })
+          })
+        } catch {
+          //Если что-то пошло не так, пользователь увидит страницу входа
+        } finally {
+          set({ restoring: false })
+        }
       },
 
       //Очищает локальную сессию без вызова серверного Logout.
