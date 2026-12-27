@@ -1,8 +1,9 @@
-/* Auth page — same light purple style as the app after sign-in (dashboard.css, home.css) */
-
 .auth-page {
-  --auth-gradient:
-    radial-gradient(110% 75% at 0% 0%, #c9bfff 0%, transparent 60%),
+  --auth-gradient: radial-gradient(
+      110% 75% at 0% 0%,
+      #c9bfff 0%,
+      transparent 60%
+    ),
     radial-gradient(80% 60% at 100% 100%, #efe4ff 0%, transparent 70%),
     linear-gradient(160deg, #dcd5fb 0%, #e9e4fd 40%, #f5f2ff 75%, #ffffff 100%);
   --auth-card: rgba(255, 255, 255, 0.55);
@@ -19,7 +20,8 @@
   --auth-accent-soft: rgba(107, 92, 255, 0.16);
   --auth-danger: #d93a3a;
   --auth-success: #14915a;
-  --auth-shadow: 0 1px 2px rgba(42, 34, 80, 0.05), 0 24px 60px rgba(42, 34, 80, 0.14);
+  --auth-shadow: 0 1px 2px rgba(42, 34, 80, 0.05),
+    0 24px 60px rgba(42, 34, 80, 0.14);
   --auth-radius-card: 22px;
   --auth-radius-field: 10px;
 
@@ -58,7 +60,11 @@
   height: min(48vw, 520px);
   left: -8%;
   top: 6%;
-  background: radial-gradient(circle, rgba(140, 120, 255, 0.55), transparent 70%);
+  background: radial-gradient(
+    circle,
+    rgba(140, 120, 255, 0.55),
+    transparent 70%
+  );
 }
 
 .auth-page__glow--two {
@@ -66,7 +72,11 @@
   height: min(40vw, 420px);
   right: -6%;
   bottom: 4%;
-  background: radial-gradient(circle, rgba(214, 190, 255, 0.6), transparent 70%);
+  background: radial-gradient(
+    circle,
+    rgba(214, 190, 255, 0.6),
+    transparent 70%
+  );
 }
 
 .auth-page__geo {
@@ -75,8 +85,10 @@
   z-index: 0;
   pointer-events: none;
   opacity: 0.5;
-  background-image:
-    linear-gradient(rgba(107, 92, 255, 0.06) 1px, transparent 1px),
+  background-image: linear-gradient(
+      rgba(107, 92, 255, 0.06) 1px,
+      transparent 1px
+    ),
     linear-gradient(90deg, rgba(107, 92, 255, 0.06) 1px, transparent 1px);
   background-size: 64px 64px;
   mask-image: radial-gradient(circle at center, black 20%, transparent 75%);
@@ -115,16 +127,34 @@
   z-index: -1;
   inset: 0;
   pointer-events: none;
-  background-image: radial-gradient(circle, rgba(107, 92, 255, 0.7) 1.6px, transparent 2.1px);
+  background-image: radial-gradient(
+    circle,
+    rgba(107, 92, 255, 0.7) 1.6px,
+    transparent 2.1px
+  );
   background-size: 9px 9px;
-  -webkit-mask-image: radial-gradient(ellipse 55% 40% at 50% 72%, #000 10%, transparent 72%);
-  mask-image: radial-gradient(ellipse 55% 40% at 50% 72%, #000 10%, transparent 72%);
+  -webkit-mask-image: radial-gradient(
+    ellipse 55% 40% at 50% 72%,
+    #000 10%,
+    transparent 72%
+  );
+  mask-image: radial-gradient(
+    ellipse 55% 40% at 50% 72%,
+    #000 10%,
+    transparent 72%
+  );
   animation: auth-breathe 6s ease-in-out infinite alternate;
 }
 
 @keyframes auth-breathe {
-  from { transform: scale(0.96); opacity: 0.75; }
-  to { transform: scale(1.04); opacity: 1; }
+  from {
+    transform: scale(0.96);
+    opacity: 0.75;
+  }
+  to {
+    transform: scale(1.04);
+    opacity: 1;
+  }
 }
 
 .auth-left__top {
@@ -267,9 +297,20 @@
   transform: translate(-50%, -50%);
 }
 
-.auth-orbit--lg { width: 340px; height: 340px; }
-.auth-orbit--md { width: 240px; height: 240px; opacity: 0.85; }
-.auth-orbit--sm { width: 150px; height: 150px; opacity: 0.7; }
+.auth-orbit--lg {
+  width: 340px;
+  height: 340px;
+}
+.auth-orbit--md {
+  width: 240px;
+  height: 240px;
+  opacity: 0.85;
+}
+.auth-orbit--sm {
+  width: 150px;
+  height: 150px;
+  opacity: 0.7;
+}
 
 /* Record in the middle: ink disc with the logo letter, like the sidebar logo */
 .auth-disc {
@@ -284,7 +325,8 @@
   place-items: center;
   background: var(--auth-text);
   color: #fff;
-  box-shadow: 0 0 0 10px rgba(107, 92, 255, 0.12), 0 12px 30px rgba(42, 34, 80, 0.3);
+  box-shadow: 0 0 0 10px rgba(107, 92, 255, 0.12),
+    0 12px 30px rgba(42, 34, 80, 0.3);
 }
 
 .auth-disc__ring {
@@ -305,13 +347,29 @@
   width: 34px;
   height: 18px;
   transform: translateY(-50%);
-  background:
-    linear-gradient(90deg, transparent 0 8%, var(--auth-accent) 8% 14%, transparent 14% 28%, var(--auth-accent) 28% 34%, transparent 34% 48%, var(--auth-accent) 48% 54%, transparent 54% 68%, var(--auth-accent) 68% 74%, transparent 74% 88%, var(--auth-accent) 88% 94%, transparent 94%);
+  background: linear-gradient(
+    90deg,
+    transparent 0 8%,
+    var(--auth-accent) 8% 14%,
+    transparent 14% 28%,
+    var(--auth-accent) 28% 34%,
+    transparent 34% 48%,
+    var(--auth-accent) 48% 54%,
+    transparent 54% 68%,
+    var(--auth-accent) 68% 74%,
+    transparent 74% 88%,
+    var(--auth-accent) 88% 94%,
+    transparent 94%
+  );
   opacity: 0.6;
 }
 
-.auth-wave--left { left: calc(50% - 110px); }
-.auth-wave--right { left: calc(50% + 76px); }
+.auth-wave--left {
+  left: calc(50% - 110px);
+}
+.auth-wave--right {
+  left: calc(50% + 76px);
+}
 
 /* Mood chips, same look as the Wave mood chips */
 .auth-pill {
@@ -326,10 +384,22 @@
   box-shadow: 0 4px 14px rgba(42, 34, 80, 0.1);
 }
 
-.auth-pill--a { left: 10%; top: 26%; }
-.auth-pill--b { right: 9%; top: 32%; }
-.auth-pill--c { left: 16%; bottom: 24%; }
-.auth-pill--d { right: 12%; bottom: 20%; }
+.auth-pill--a {
+  left: 10%;
+  top: 26%;
+}
+.auth-pill--b {
+  right: 9%;
+  top: 32%;
+}
+.auth-pill--c {
+  left: 16%;
+  bottom: 24%;
+}
+.auth-pill--d {
+  right: 12%;
+  bottom: 20%;
+}
 
 .auth-right {
   display: flex;
@@ -549,7 +619,9 @@
 }
 
 @keyframes auth-spin {
-  to { transform: rotate(360deg); }
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 .auth-alert {
@@ -592,7 +664,9 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .auth-left__dots { animation: none; }
+  .auth-left__dots {
+    animation: none;
+  }
 }
 
 /* ==========================================================================
@@ -602,7 +676,9 @@
    ========================================================================== */
 
 @supports (min-height: 100dvh) {
-  .auth-page { min-height: 100dvh; }
+  .auth-page {
+    min-height: 100dvh;
+  }
 }
 
 /* Tablet landscape */
@@ -616,9 +692,18 @@
     padding: 24px 22px 28px;
   }
 
-  .auth-orbit--lg { width: 290px; height: 290px; }
-  .auth-orbit--md { width: 205px; height: 205px; }
-  .auth-orbit--sm { width: 130px; height: 130px; }
+  .auth-orbit--lg {
+    width: 290px;
+    height: 290px;
+  }
+  .auth-orbit--md {
+    width: 205px;
+    height: 205px;
+  }
+  .auth-orbit--sm {
+    width: 130px;
+    height: 130px;
+  }
 
   .auth-right {
     padding: 32px 28px;
@@ -674,17 +759,30 @@
     padding: 20px 20px 140px;
   }
 
-  .auth-orbit--lg { width: 230px; height: 230px; }
-  .auth-orbit--md { width: 165px; height: 165px; }
-  .auth-orbit--sm { width: 105px; height: 105px; }
+  .auth-orbit--lg {
+    width: 230px;
+    height: 230px;
+  }
+  .auth-orbit--md {
+    width: 165px;
+    height: 165px;
+  }
+  .auth-orbit--sm {
+    width: 105px;
+    height: 105px;
+  }
 
   .auth-disc {
     width: 64px;
     height: 64px;
   }
 
-  .auth-wave--left { left: calc(50% - 90px); }
-  .auth-wave--right { left: calc(50% + 56px); }
+  .auth-wave--left {
+    left: calc(50% - 90px);
+  }
+  .auth-wave--right {
+    left: calc(50% + 56px);
+  }
 
   .auth-right {
     padding: 26px 22px 30px;
@@ -722,9 +820,17 @@
     font-size: 0.88rem;
   }
 
-  .auth-orbit--lg { width: 190px; height: 190px; }
-  .auth-orbit--md { width: 135px; height: 135px; }
-  .auth-orbit--sm { display: none; }
+  .auth-orbit--lg {
+    width: 190px;
+    height: 190px;
+  }
+  .auth-orbit--md {
+    width: 135px;
+    height: 135px;
+  }
+  .auth-orbit--sm {
+    display: none;
+  }
 
   .auth-pill {
     display: none;
@@ -809,19 +915,43 @@
 
 /* Stacked card: the record picture gets its own strip under the title */
 @media (max-width: 900px) {
-  .auth-left { padding-bottom: 230px; }
-  .auth-left__art { inset: auto 0 0 0; height: 220px; }
-  .auth-left__dots { -webkit-mask-image: radial-gradient(ellipse 45% 30% at 50% 78%, #000 10%, transparent 72%); mask-image: radial-gradient(ellipse 45% 30% at 50% 78%, #000 10%, transparent 72%); }
+  .auth-left {
+    padding-bottom: 230px;
+  }
+  .auth-left__art {
+    inset: auto 0 0 0;
+    height: 220px;
+  }
+  .auth-left__dots {
+    -webkit-mask-image: radial-gradient(
+      ellipse 45% 30% at 50% 78%,
+      #000 10%,
+      transparent 72%
+    );
+    mask-image: radial-gradient(
+      ellipse 45% 30% at 50% 78%,
+      #000 10%,
+      transparent 72%
+    );
+  }
 }
 
 @media (max-width: 480px) {
-  .auth-left { padding-bottom: 180px; }
-  .auth-left__art { height: 175px; }
+  .auth-left {
+    padding-bottom: 180px;
+  }
+  .auth-left__art {
+    height: 175px;
+  }
 }
 
 @media (max-width: 360px) {
-  .auth-left { padding-bottom: 150px; }
-  .auth-left__art { height: 145px; }
+  .auth-left {
+    padding-bottom: 150px;
+  }
+  .auth-left__art {
+    height: 145px;
+  }
 }
 
 /* Touch screens: larger tap targets, 16px inputs stop iOS from zooming */
