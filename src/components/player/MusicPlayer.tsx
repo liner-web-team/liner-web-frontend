@@ -27,7 +27,7 @@ export default function MusicPlayer() {
             <img
               className="ln-player__art"
               src={song.artworkUrl}
-                            //Без этого Google не отдаёт часть обложек
+              //Без этого Google не отдаёт часть обложек
               referrerPolicy="no-referrer"
               alt=""
             />

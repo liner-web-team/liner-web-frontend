@@ -4,6 +4,7 @@ import { create } from 'zustand'
 
 import { dependencies } from '../config/dependencies'
 import { mapCatalogTracksToSongs } from '../mappers/catalog-track.mapper'
+import { useAuthStore } from './auth.store'
 
 import type { ICatalogService } from '../interfaces/catalog-service.interface'
 import type { Song } from '../types/music'
@@ -70,18 +71,17 @@ export function createSearchStore(catalogService: ICatalogService) {
           return
         }
 
-               //Песни из SoundCloud (id начинается с «sc:») можно слушать, ставим их первыми
-               const songs = mapCatalogTracksToSongs(response.items)
-               const isPlayable = (song: Song) => song.id.startsWith('sc:')
-       
-               set({
-                 results: [
-                   ...songs.filter(isPlayable),
-                   ...songs.filter((song) => !isPlayable(song)),
-                 ],
-                 status: 'success',
-               })
-               
+        //Песни из SoundCloud (id начинается с «sc:») можно слушать, ставим их первыми
+        const songs = mapCatalogTracksToSongs(response.items)
+        const isPlayable = (song: Song) => song.id.startsWith('sc:')
+
+        set({
+          results: [
+            ...songs.filter(isPlayable),
+            ...songs.filter((song) => !isPlayable(song)),
+          ],
+          status: 'success',
+        })
       } catch (error) {
         if (currentRevision !== revision) {
           return
@@ -115,3 +115,10 @@ export function createSearchStore(catalogService: ICatalogService) {
 export const useSearchStore = createSearchStore(
   dependencies.catalogService,
 )
+
+//Сменился пользователь: очищаем поиск, чтобы он не достался другому аккаунту
+useAuthStore.subscribe((state, previous) => {
+  if (state.user?.id !== previous.user?.id) {
+    useSearchStore.getState().reset()
+  }
+})

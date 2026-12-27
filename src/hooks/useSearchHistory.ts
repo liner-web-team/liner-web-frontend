@@ -33,6 +33,13 @@ export function useSearchHistory() {
   const userId = useCurrentUser()?.id ?? 'guest'
   const key = `liner.search-history:${userId}`
   const [history, setHistory] = useState(() => readHistory(key))
+  const [loadedKey, setLoadedKey] = useState(key)
+
+  //Сменился пользователь: сразу показываем его историю, а не чужую
+  if (loadedKey !== key) {
+    setLoadedKey(key)
+    setHistory(readHistory(key))
+  }
 
   //Добавляет запрос в начало списка
   const add = useCallback((query: string) => {

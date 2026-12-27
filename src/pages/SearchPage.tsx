@@ -50,7 +50,13 @@ export default function SearchPage() {
 
   //Поиск с задержкой после завершения ввода.
   useEffect(() => {
-    if (!query.trim()) {
+    //Песни ищем только на вкладке Songs
+    if (tab !== 'track' || !query.trim()) {
+      return
+    }
+
+    //Песни по этому запросу уже загружены: второй раз не спрашиваем
+    if (useSearchStore.getState().status !== 'loading') {
       return
     }
 
@@ -61,7 +67,7 @@ export default function SearchPage() {
     return () => {
       window.clearTimeout(timeout)
     }
-  }, [query, search])
+  }, [query, search, tab])
 
   //Сохраняет запрос в историю, когда пользователь закончил печатать
   useEffect(() => {
@@ -74,7 +80,7 @@ export default function SearchPage() {
   return (
     <section
       className="ln-section"
-      aria-busy={status === 'loading'}
+      aria-busy={tab === 'track' && status === 'loading'}
     >
       <h2 className="ln-heading">
         <Icon name="search" /> Search

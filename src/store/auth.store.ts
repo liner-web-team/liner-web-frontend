@@ -49,10 +49,10 @@ type AuthState = {
   refreshSession: () => Promise<boolean>
   isSigningOut: boolean
   signOutError: string | null
-    //true, пока приложение проверяет сохранённую сессию после перезагрузки
-    restoring: boolean
-    //Возвращает пользователя в аккаунт после перезагрузки страницы
-    restoreSession: () => Promise<void>
+  //true, пока приложение проверяет сохранённую сессию после перезагрузки
+  restoring: boolean
+  //Возвращает пользователя в аккаунт после перезагрузки страницы
+  restoreSession: () => Promise<void>
   clearLocalSession: () => void
   signOut: () => Promise<boolean>
   getAccessToken: () => string | null
@@ -127,6 +127,7 @@ export function createAuthStore(
       //Пропущенное сообщение можно восстановить запросом к другой вкладке.
     }
   }
+
   //Проверяет, был ли выполнен вход до перезагрузки страницы
   function hasSavedSession(): boolean {
     try {
@@ -441,6 +442,7 @@ export function createAuthStore(
         pendingRefresh = operation
         return operation
       },
+
       //После перезагрузки просит у сервера новый токен по Cookie
       restoreSession: async () => {
         try {
@@ -455,11 +457,23 @@ export function createAuthStore(
 
             //Версия 0 означает «токен прямо сейчас обновляется»
             coordinator.setMarker({ ...marker, version: 0 })
-            const result = await authService.refresh()
+            let result: AuthResult
 
-            //Сервер отказал: пользователю нужно войти заново
-            if (!result.ok || !result.session) {
+            try {
+              result = await authService.refresh()
+            } catch {
+              //Неожиданная ошибка: не оставляем метку с версией 0
               coordinator.setMarker(null)
+              return
+            }
+
+            if (!result.ok || !result.session) {
+              //Те же правила, что в refreshSession: 401, 5xx или нет ответа — сессия потеряна
+              const code = result.ok ? null : result.statusCode
+              const sessionLost = code === 401 || code == null || code >= 500
+
+              //При 403 и 429 возвращаем прежнюю метку, чтобы не выкинуть другие вкладки
+              coordinator.setMarker(sessionLost ? null : marker)
               return
             }
 

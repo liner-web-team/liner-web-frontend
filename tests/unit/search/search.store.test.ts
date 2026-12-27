@@ -31,6 +31,8 @@ function createTestStore() {
     searchTracks: vi.fn<
       (query: string) => Promise<CatalogSearchResponse>
     >().mockResolvedValue(response),
+    //Второй метод сервиса: здесь не используется, но контракт его требует
+    searchCards: vi.fn(),
   }
 
   const store = createSearchStore(catalogService)

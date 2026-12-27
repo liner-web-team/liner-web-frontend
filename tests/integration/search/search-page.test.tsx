@@ -1,10 +1,11 @@
 //Проверяет страницу поиска: вкладки, карточки и историю запросов.
 
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { dependencies } from '../../../src/config/dependencies'
 import SearchPage from '../../../src/pages/SearchPage'
+import { useAuthStore } from '../../../src/store/auth.store'
 import { useSearchStore } from '../../../src/store/search.store'
 
 const HISTORY_KEY = 'liner.search-history:guest'
@@ -12,6 +13,7 @@ const HISTORY_KEY = 'liner.search-history:guest'
 //Перед каждым тестом: чистая память и ненастоящий сервер
 beforeEach(() => {
   localStorage.clear()
+  useAuthStore.getState().setUser(null)
   useSearchStore.getState().reset()
   vi.spyOn(dependencies.catalogService, 'searchTracks').mockResolvedValue({ items: [] })
 })
@@ -75,6 +77,57 @@ describe('SearchPage', () => {
 
     expect(screen.queryByRole('button', { name: 'adele' })).not.toBeInTheDocument()
     expect(localStorage.getItem(HISTORY_KEY)).toBe('[]')
+  })
+
+  //Запрос пользователя А не должен попасть к пользователю Б
+  it('does not share a search between accounts', async () => {
+    useAuthStore.getState().setUser({ id: 'user-a' })
+    const page = render(<SearchPage />)
+    type('private-A')
+    page.unmount()
+
+    useAuthStore.getState().setUser({ id: 'user-b' })
+    render(<SearchPage />)
+    await new Promise((resolve) => setTimeout(resolve, 1700))
+
+    expect(screen.getByLabelText('Search songs')).toHaveValue('')
+    expect(localStorage.getItem('liner.search-history:user-b')).toBeNull()
+  })
+
+  //Аккаунт сменился, пока страница открыта: видна история нового пользователя
+  it('shows the history of the current account', () => {
+    localStorage.setItem('liner.search-history:user-a', '["adele"]')
+    localStorage.setItem('liner.search-history:user-b', '["queen"]')
+    useAuthStore.getState().setUser({ id: 'user-a' })
+    render(<SearchPage />)
+    expect(screen.getByRole('button', { name: 'adele' })).toBeInTheDocument()
+
+    act(() => useAuthStore.getState().setUser({ id: 'user-b' }))
+
+    expect(screen.queryByRole('button', { name: 'adele' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'queen' })).toBeInTheDocument()
+  })
+
+  //На вкладке Artists песни не ищем, а при возврате на Songs ищем один раз
+  it('searches songs only on the songs tab', async () => {
+    const searchTracks = vi.mocked(dependencies.catalogService.searchTracks)
+    const searchCards = vi.spyOn(dependencies.catalogService, 'searchCards')
+      .mockResolvedValue({ items: [] })
+    render(<SearchPage />)
+
+    type('queen')
+    fireEvent.click(screen.getByRole('button', { name: 'Artists' }))
+    await vi.waitFor(() => expect(searchCards).toHaveBeenCalledTimes(1))
+    await new Promise((resolve) => setTimeout(resolve, 500))
+    expect(searchTracks).not.toHaveBeenCalled()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Songs' }))
+    await vi.waitFor(() => expect(searchTracks).toHaveBeenCalledTimes(1))
+
+    fireEvent.click(screen.getByRole('button', { name: 'Artists' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Songs' }))
+    await new Promise((resolve) => setTimeout(resolve, 500))
+    expect(searchTracks).toHaveBeenCalledTimes(1)
   })
 
   //Новый запрос сохраняется, а недописанный вариант заменяется

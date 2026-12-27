@@ -17,8 +17,8 @@ export default function SongRow({ song, queue }: Props) {
       onClick={start}
       onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); start() } }}
     >
-            {/* no-referrer: иначе Google не отдаёт часть обложек */}
-            <img className="ln-row__art" src={song.artworkUrl} alt="" referrerPolicy="no-referrer" />
+      {/* no-referrer: иначе Google не отдаёт часть обложек */}
+      <img className="ln-row__art" src={song.artworkUrl} alt="" referrerPolicy="no-referrer" />
       <div className="ln-row__text">
         <span className="ln-row__title">{song.title}</span>
         <span className="ln-row__artist">{song.artist}</span>

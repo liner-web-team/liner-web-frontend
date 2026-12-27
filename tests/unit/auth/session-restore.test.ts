@@ -64,6 +64,39 @@ describe('session after a page reload', () => {
     expect(hub.getMarker()).toBeNull()
   })
 
+  //429 и 403 — временный отказ: общую сессию других вкладок не трогаем
+  it.each([429, 403])('keeps the shared session after a %i answer', async (statusCode) => {
+    const { hub, page } = await signInAndReload({ ok: false, message: 'Refused', statusCode })
+    const markerBefore = hub.getMarker()
+
+    await page.getState().restoreSession()
+
+    expect(page.getState().user).toBeNull()
+    expect(page.getState().restoring).toBe(false)
+    expect(markerBefore?.version).toBe(1)
+    expect(hub.getMarker()).toEqual(markerBefore)
+  })
+
+  //500: неизвестно, что стало с Cookie, поэтому сессию закрываем
+  it('clears the shared session after a server error', async () => {
+    const { hub, page } = await signInAndReload({ ok: false, message: 'Error', statusCode: 500 })
+
+    await page.getState().restoreSession()
+
+    expect(hub.getMarker()).toBeNull()
+  })
+
+  //Неожиданная ошибка: метка не должна зависнуть с версией 0
+  it('does not leave an unfinished marker after an unexpected error', async () => {
+    const { hub, page, service } = await signInAndReload(success('new-token'))
+    service.refresh.mockRejectedValue(new Error('Unexpected'))
+
+    await page.getState().restoreSession()
+
+    expect(page.getState().restoring).toBe(false)
+    expect(hub.getMarker()).toBeNull()
+  })
+
   //Входа не было: лишний запрос на сервер не отправляем
   it('does not ask the server when nobody was signed in', async () => {
     const refresh = vi.fn<IAuthService['refresh']>()
