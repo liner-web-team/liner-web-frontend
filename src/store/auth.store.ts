@@ -47,6 +47,8 @@ type AuthState = {
   signUp: (payload: SignUpPayload) => Promise<boolean>
   sessionRevision: number
   refreshSession: () => Promise<boolean>
+  isRestoringSession: boolean
+  restoreSession: () => Promise<boolean>
   isSigningOut: boolean
   signOutError: string | null
   clearLocalSession: () => void
@@ -62,6 +64,9 @@ export function createAuthStore(
   coordinator?: AuthSessionCoordinator,
 ) {
   let pendingRefresh: Promise<boolean> | null = null
+  let pendingRestore: Promise<boolean> | null = null
+  let restoreCancelled = false
+  let restoringMarkerId: string | null = null
   let pendingLogout: Promise<boolean> | null = null
   let authenticationInProgress = false
   let refreshBlocked = false
@@ -124,6 +129,23 @@ export function createAuthStore(
     }
   }
 
+  //Сбрасывает состояние вкладки без отмены ожидания новой общей сессии.
+  function clearSessionState(): void {
+    invalidateRefresh()
+    resetPlayback()
+    detachSession()
+
+    store.setState({
+      user: null,
+      sessionRevision: revision,
+      session: null,
+      status: 'idle',
+      message: null,
+      isSigningOut: false,
+      signOutError: null,
+    })
+  }
+
   const store = create<AuthState>((set, get) => {
     //Выполняет вход или регистрацию под общей блокировкой.
     async function authenticate(
@@ -131,7 +153,7 @@ export function createAuthStore(
       successMessage: string,
       errorMessage: string,
     ): Promise<boolean> {
-      if (pendingLogout || authenticationInProgress) return false
+      if (pendingLogout || pendingRestore || authenticationInProgress) return false
 
       authenticationInProgress = true
       set({ status: 'loading', message: null })
@@ -232,10 +254,11 @@ export function createAuthStore(
       message: null,
       isSigningOut: false,
       signOutError: null,
+      isRestoringSession: false,
 
       //Обновляет локального пользователя после завершения предыдущей сессии.
       setUser: (user) => {
-        if (pendingLogout) return
+        if (pendingLogout || pendingRestore) return
 
         invalidateRefresh()
         resetPlayback()
@@ -275,9 +298,134 @@ export function createAuthStore(
         }
       },
 
+      //Восстанавливает сессию при запуске приложения под общей блокировкой.
+      restoreSession: () => {
+        if (pendingRestore) return pendingRestore
+        if (!coordinator || pendingLogout || pendingRefresh || authenticationInProgress) {
+          return Promise.resolve(false)
+        }
+
+        const sessionCoordinator = coordinator
+        restoreCancelled = false
+
+        function hasValidSnapshot(marker: AuthSessionMarker): boolean {
+          const { user, session } = get()
+          return Boolean(user && session &&
+            isSameSessionMarker(sessionMarker, marker) &&
+            Date.parse(session.accessTokenExpiresAt) > Date.now())
+        }
+
+        async function performRestore(): Promise<boolean> {
+          try {
+            return await runExclusive(async () => {
+              //Читает маркер только после завершения операций других вкладок.
+              const marker = sessionCoordinator.getMarker()
+              if (!marker || marker.version === 0 || ignoredSessionId === marker.id || restoreCancelled) {
+                return false
+              }
+
+              restoringMarkerId = marker.id
+
+              //Сначала пытается получить актуальный токен из открытой вкладки.
+              if (!isSameSessionMarker(sessionMarker, marker)) {
+                await new Promise<void>((resolve) => {
+                  const unsubscribe = store.subscribe(() => {
+                    if (restoreCancelled || isSameSessionMarker(sessionMarker, marker)) finish()
+                  })
+                  const timer = setTimeout(finish, PEER_RESPONSE_TIMEOUT_MS)
+
+                  function finish() {
+                    clearTimeout(timer)
+                    unsubscribe()
+                    resolve()
+                  }
+
+                  publish({ type: 'request', marker })
+                })
+              }
+
+              if (restoreCancelled || !isSameSessionMarker(sessionCoordinator.getMarker(), marker)) {
+                return false
+              }
+              if (hasValidSnapshot(marker)) return true
+
+              const previousUserId = get().user?.id
+
+              //Резервирует ротацию Cookie так же, как при обычном Refresh.
+              sessionCoordinator.setMarker({ ...marker, version: 0 })
+
+              try {
+                const result = await authService.refresh()
+
+                if (!result.ok) {
+                  const code = result.statusCode
+                  const invalidateShared = code === 401 || code == null || code >= 500
+                  sessionCoordinator.setMarker(invalidateShared ? null : marker)
+                  return false
+                }
+
+                if (!result.session || !result.user.id ||
+                  !result.session.accessToken ||
+                  !(Date.parse(result.session.accessTokenExpiresAt) > Date.now()) ||
+                  (previousUserId && previousUserId !== result.user.id)) {
+                  sessionCoordinator.setMarker(null)
+                  return false
+                }
+
+                const nextMarker = { ...marker, version: marker.version + 1 }
+                sessionCoordinator.setMarker(nextMarker)
+
+                if (!restoreCancelled) {
+                  invalidateRefresh()
+                  if (get().user?.id !== result.user.id) resetPlayback()
+                  sessionMarker = nextMarker
+                  set({
+                    user: result.user,
+                    session: result.session,
+                    sessionRevision: revision,
+                    status: 'idle',
+                    message: null,
+                    signOutError: null,
+                  })
+                }
+
+                //Передаёт новую версию остальным вкладкам после успешной ротации.
+                publish({
+                  type: 'session',
+                  marker: nextMarker,
+                  userId: result.user.id,
+                  session: result.session,
+                })
+
+                return !restoreCancelled
+              } catch {
+                //Не повторяет ротацию, если результат серверной операции неизвестен.
+                sessionCoordinator.setMarker(null)
+                return false
+              }
+            })
+          } catch {
+            return false
+          }
+        }
+
+        const operation = Promise.resolve().then(performRestore).then((restored) => {
+          if (!restored && (get().user || get().session)) clearSessionState()
+          return restored
+        }).finally(() => {
+          pendingRestore = null
+          restoringMarkerId = null
+          set({ isRestoringSession: false })
+        })
+
+        pendingRestore = operation
+        set({ isRestoringSession: true })
+        return operation
+      },
+
       //Обновляет токены без сброса воспроизведения.
       refreshSession: () => {
-        if (refreshBlocked) return Promise.resolve(false)
+        if (refreshBlocked || pendingRestore) return Promise.resolve(false)
         if (pendingRefresh) return pendingRefresh
 
         const { user, session } = get()
@@ -431,26 +579,19 @@ export function createAuthStore(
       clearLocalSession: () => {
         if (pendingLogout) return
 
-        invalidateRefresh()
-        resetPlayback()
-        detachSession()
+        if (pendingRestore) restoreCancelled = true
+        clearSessionState()
 
-        set({
-          user: null,
-          sessionRevision: revision,
-          session: null,
-          status: 'idle',
-          message: null,
-          isSigningOut: false,
-          signOutError: null,
-        })
+        if (pendingRestore) {
+          ignoredSessionId = restoringMarkerId ?? ignoredSessionId
+        }
       },
 
       //Завершает воспроизведение и отзывает текущую сессию на сервере.
       signOut: () => {
         if (pendingLogout) return pendingLogout
 
-        if (authenticationInProgress) {
+        if (authenticationInProgress || pendingRestore) {
           set({ signOutError: 'Please wait until authentication finishes.' })
           return Promise.resolve(false)
         }
@@ -516,7 +657,8 @@ export function createAuthStore(
 
   //Принимает только сообщения актуального поколения браузерной сессии.
   function handleSessionMessage(message: AuthSessionMessage): void {
-    if (message.marker.version === 0 || authenticationInProgress || refreshBlocked) return
+    if (message.marker.version === 0 || authenticationInProgress || refreshBlocked ||
+      (pendingRestore && restoreCancelled)) return
 
     const { user, session, signOutError } = store.getState()
 
@@ -570,7 +712,7 @@ export function createAuthStore(
       sessionMarker &&
       (!marker || sessionMarker.id !== marker.id)
     ) {
-      store.getState().clearLocalSession()
+      clearSessionState()
     }
 
     if (marker && ignoredSessionId !== marker.id &&
