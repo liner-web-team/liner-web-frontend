@@ -24,7 +24,8 @@ interface SearchState {
 
 //Фабрика хранилища поиска с внедрением сервиса каталога.
 export function createSearchStore(catalogService: ICatalogService) {
-  let revision = 0
+  //Пульт отмены последнего запроса. null: запросов ещё не было
+  let controller: AbortController | null = null
 
   return create<SearchState>((set, get) => ({
     query: '',
@@ -34,7 +35,8 @@ export function createSearchStore(catalogService: ICatalogService) {
 
     //Обновление поискового запроса.
     setQuery: (query) => {
-      revision++
+      //Текст изменился: старый запрос больше не нужен
+      controller?.abort()
 
       set({
         query,
@@ -47,7 +49,11 @@ export function createSearchStore(catalogService: ICatalogService) {
     //Получение композиций из музыкального каталога.
     search: async () => {
       const query = get().query.trim()
-      const currentRevision = ++revision
+
+      //Останавливаем прошлый запрос и берём новый пульт для этого
+      controller?.abort()
+      controller = new AbortController()
+      const { signal } = controller
 
       if (!query) {
         set({
@@ -65,9 +71,9 @@ export function createSearchStore(catalogService: ICatalogService) {
       })
 
       try {
-        const response = await catalogService.searchTracks(query)
+        const response = await catalogService.searchTracks(query, signal)
 
-        if (currentRevision !== revision) {
+        if (signal.aborted) {
           return
         }
 
@@ -83,7 +89,8 @@ export function createSearchStore(catalogService: ICatalogService) {
           status: 'success',
         })
       } catch (error) {
-        if (currentRevision !== revision) {
+        //Отменённый запрос это не ошибка, сообщение не показываем
+        if (signal.aborted) {
           return
         }
 
@@ -99,7 +106,7 @@ export function createSearchStore(catalogService: ICatalogService) {
 
     //Сброс состояния поиска.
     reset: () => {
-      revision++
+      controller?.abort()
 
       set({
         query: '',
