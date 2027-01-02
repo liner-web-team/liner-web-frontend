@@ -3,7 +3,6 @@ import { songs } from '../data/mockSongs'
 import { usePlayer } from '../providers/player.context'
 import SongRow from '../components/dashboard/SongRow'
 import EmptyState from '../components/ui/EmptyState'
-import Icon from '../components/ui/Icon'
 
 export default function LibraryPage() {
   const { library } = usePlayer()
@@ -11,7 +10,6 @@ export default function LibraryPage() {
 
   return (
     <section className="ln-section">
-      <h2 className="ln-heading"><Icon name="library" /> Your library</h2>
       {saved.length === 0 ? (
         <EmptyState
           icon="library" title="Your library is empty"
