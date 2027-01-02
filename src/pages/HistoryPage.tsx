@@ -1,3 +1,4 @@
+import { formatDateTime } from '../utils/formatDateTime'
 import { usePlaybackHistory } from '../hooks/usePlaybackHistory'
 import Icon from '../components/ui/Icon'
 import EmptyState from '../components/ui/EmptyState'
@@ -32,7 +33,7 @@ export default function HistoryPage() {
             {history.items.map((item) => (
               <li
                 key={item.id}
-                className="grid grid-cols-[52px_minmax(0,1fr)] items-center gap-3 px-2 py-2"
+                className="grid grid-cols-[52px_minmax(0,1fr)] sm:grid-cols-[52px_minmax(0,1fr)_auto] items-center gap-3 px-2 py-2"
               >
                 {item.track.cover?.url ? (
                   <img
@@ -56,6 +57,13 @@ export default function HistoryPage() {
                     {item.track.artists.map((artist) => artist.name).join(', ')}
                   </span>
                 </div>
+                              <time
+                  className="ln-row__time col-start-2 sm:col-start-auto sm:text-right"
+                  dateTime={item.listenedAt}
+                  title={item.listenedAt}
+                >
+                  {formatDateTime(item.listenedAt) ?? 'Unknown time'}
+                </time>
               </li>
             ))}
           </ul>
