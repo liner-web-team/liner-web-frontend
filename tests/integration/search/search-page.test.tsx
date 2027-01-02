@@ -176,6 +176,27 @@ describe("SearchPage", () => {
 
     expect(signal?.aborted).toBe(true);
   });
+  //Ушли со вкладки Songs: запрос песен отменяется, а при возврате уходит снова
+  it("cancels the songs request when the tab changes", async () => {
+    const searchTracks = vi
+      .mocked(dependencies.catalogService.searchTracks)
+      .mockReturnValue(new Promise(() => {}));
+    vi.spyOn(dependencies.catalogService, "searchCards").mockResolvedValue({
+      items: [],
+    });
+    render(<SearchPage />);
+
+    type("queen");
+    await vi.waitFor(() => expect(searchTracks).toHaveBeenCalledTimes(1));
+    const signal = searchTracks.mock.calls[0][1];
+    expect(signal?.aborted).toBe(false);
+
+    fireEvent.click(screen.getByRole("button", { name: "Albums" }));
+    expect(signal?.aborted).toBe(true);
+
+    fireEvent.click(screen.getByRole("button", { name: "Songs" }));
+    await vi.waitFor(() => expect(searchTracks).toHaveBeenCalledTimes(2));
+  });
 
   //Новый запрос сохраняется, а недописанный вариант заменяется
   it("saves a finished search", async () => {

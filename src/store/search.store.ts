@@ -19,6 +19,7 @@ interface SearchState {
 
   setQuery: (query: string) => void
   search: () => Promise<void>
+  cancel: () => void
   reset: () => void
 }
 
@@ -102,6 +103,10 @@ export function createSearchStore(catalogService: ICatalogService) {
             : 'Unable to search tracks',
         })
       }
+    },
+    //Останавливает запрос, но текст в поле и статус не меняет
+    cancel: () => {
+      controller?.abort()
     },
 
     //Сброс состояния поиска.
