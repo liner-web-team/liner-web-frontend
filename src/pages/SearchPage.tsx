@@ -200,6 +200,7 @@ export default function SearchPage() {
               key={song.id}
               song={song}
               queue={results}
+              context={{ type: 'search' }}
             />
           ))}
         </div>

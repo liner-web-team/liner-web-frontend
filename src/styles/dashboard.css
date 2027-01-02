@@ -1195,3 +1195,18 @@
     animation: none;
   }
 }
+
+
+/* Listening history playback button */
+.ln-app .ln-history-play {
+  width: 40px;
+  height: 40px;
+  background: var(--ln-accent-soft);
+  color: var(--ln-accent-ink);
+  transition: background 0.15s, color 0.15s;
+}
+
+.ln-app .ln-history-play:hover {
+  background: var(--ln-accent);
+  color: #fff;
+}
