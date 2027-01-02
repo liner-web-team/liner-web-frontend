@@ -22,22 +22,24 @@ export function useCatalogCards(query: string, kind: CardKind | null) {
     //Открыты песни или поле пустое: загружать нечего
     if (!kind || !text) return
 
-    //Станет true, если запрос устарел. Тогда его ответ не показываем
-    let outdated = false
+    //Пульт отмены для этого запроса
+    const controller = new AbortController()
+    const { signal } = controller
 
     const timer = window.setTimeout(async () => {
       try {
-        const response = await dependencies.catalogService.searchCards(text, kind)
-        if (!outdated) setAnswer({ key, items: response.items, failed: false })
+        const response = await dependencies.catalogService.searchCards(text, kind, signal)
+        if (!signal.aborted) setAnswer({ key, items: response.items, failed: false })
       } catch {
-        if (!outdated) setAnswer({ key, items: [], failed: true })
+        //Отменённый запрос это не ошибка, сообщение не показываем
+        if (!signal.aborted) setAnswer({ key, items: [], failed: true })
       }
     }, SEARCH_DELAY)
 
     //React вызывает это, когда запрос или вкладка поменялись
     return () => {
-      outdated = true
       window.clearTimeout(timer)
+      controller.abort()
     }
   }, [key, kind, text])
 

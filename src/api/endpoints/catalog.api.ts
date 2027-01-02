@@ -8,9 +8,10 @@ import type {
   CatalogSearchResponse,
 } from '../../types/catalog-api'
 
-//Ищет песни
+//Ищет песни. signal: «кнопка отмены», через неё запрос можно остановить
 export async function searchTracks(
   query: string,
+  signal?: AbortSignal,
 ): Promise<CatalogSearchResponse> {
   const response = await httpClient.get<CatalogSearchResponse>(
     '/catalog/search',
@@ -19,6 +20,7 @@ export async function searchTracks(
         q: query.trim(),
         type: 'track',
       },
+      signal,
     },
   )
 
@@ -29,6 +31,7 @@ export async function searchTracks(
 export async function searchCards(
   query: string,
   kind: CardKind,
+  signal?: AbortSignal,
 ): Promise<CatalogCardsResponse> {
   const response = await httpClient.get<CatalogCardsResponse>(
     '/catalog/search',
@@ -37,6 +40,7 @@ export async function searchCards(
         q: query.trim(),
         type: kind,
       },
+      signal,
     },
   )
 

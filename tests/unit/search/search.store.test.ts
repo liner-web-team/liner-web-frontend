@@ -29,7 +29,7 @@ const response: CatalogSearchResponse = {
 function createTestStore() {
   const catalogService = {
     searchTracks: vi.fn<
-      (query: string) => Promise<CatalogSearchResponse>
+    (query: string, signal?: AbortSignal) => Promise<CatalogSearchResponse>
     >().mockResolvedValue(response),
     //Второй метод сервиса: здесь не используется, но контракт его требует
     searchCards: vi.fn(),
@@ -86,7 +86,7 @@ describe('Search Store', () => {
     await store.getState().search()
 
     expect(catalogService.searchTracks)
-      .toHaveBeenCalledWith('metallica')
+    .toHaveBeenCalledWith('metallica', expect.any(AbortSignal))
 
     expect(store.getState()).toMatchObject({
       status: 'success',
@@ -211,6 +211,33 @@ describe('Search Store', () => {
 
     expect(store.getState().results).toHaveLength(1)
   })
+
+
+    //Новый текст отменяет старый запрос, а не просто прячет его ответ
+    it('cancels the previous request when the query changes', () => {
+      const { store, catalogService } = createTestStore()
+      const signals: AbortSignal[] = []
+  
+      //Сервер, который никогда не отвечает: запрос висит, пока его не отменят
+      catalogService.searchTracks.mockImplementation((_query, signal) => {
+        if (signal) signals.push(signal)
+        return new Promise(() => {})
+      })
+  
+      store.getState().setQuery('metallica')
+      void store.getState().search()
+      expect(signals[0].aborted).toBe(false)
+  
+      store.getState().setQuery('queen')
+      expect(signals[0].aborted).toBe(true)
+  
+      void store.getState().search()
+      expect(signals[1].aborted).toBe(false)
+  
+      store.getState().reset()
+      expect(signals[1].aborted).toBe(true)
+    })
+  
 
   it('resets the search state', async () => {
     const { store } = createTestStore()
