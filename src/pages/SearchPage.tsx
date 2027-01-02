@@ -35,6 +35,7 @@ export default function SearchPage() {
 
   const setQuery = useSearchStore((state) => state.setQuery)
   const search = useSearchStore((state) => state.search)
+  const cancel = useSearchStore((state) => state.cancel)
   const reset = useSearchStore((state) => state.reset)
 
   //Какая вкладка открыта
@@ -68,6 +69,13 @@ export default function SearchPage() {
       window.clearTimeout(timeout)
     }
   }, [query, search, tab])
+  
+  //Ушли со вкладки Songs или со страницы поиска: запрос песен больше не нужен
+  useEffect(() => {
+    if (tab !== 'track') return
+
+    return () => cancel()
+  }, [tab, cancel])
 
   //Сохраняет запрос в историю, когда пользователь закончил печатать
   useEffect(() => {
