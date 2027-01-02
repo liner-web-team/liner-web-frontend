@@ -2,7 +2,7 @@
 
 import type { IAuthService } from '../interfaces/auth-service.interface'
 import type { ICatalogService } from '../interfaces/catalog-service.interface'
-import type { IPlaybackService } from '../interfaces/playback-service.interface'
+import type { IPlaybackService, IPlaybackHistoryService } from '../interfaces/playback-service.interface'
 import type { IPlaybackAdapterFactory } from '../interfaces/playback-adapter-factory.interface'
 import type { IPlayerEngine } from '../interfaces/player-engine.interface'
 import type { RecordPlaybackEventRequest } from '../types/playback-api'
@@ -16,6 +16,7 @@ import { normalizeHttpError } from '../api/clients/http-error'
 import { authService } from '../services/auth/auth.service'
 import { catalogService } from '../services/catalog/catalog.service'
 import { playbackService } from '../services/playback/playback.service'
+import { playbackHistoryService } from '../services/playback/playback-history.service'
 
 import {
   createSoundCloudWidgetHost,
@@ -147,6 +148,7 @@ export const dependencies: {
   authService: IAuthService
   catalogService: ICatalogService
   playbackService: IPlaybackService
+  playbackHistoryService: IPlaybackHistoryService
   soundCloudWidgetHost: SoundCloudWidgetHost
   playbackAdapterFactory: IPlaybackAdapterFactory
   playerEngine: IPlayerEngine
@@ -154,6 +156,7 @@ export const dependencies: {
   authService,
   catalogService,
   playbackService,
+  playbackHistoryService,
   soundCloudWidgetHost,
   playbackAdapterFactory,
   playerEngine,

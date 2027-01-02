@@ -1,6 +1,8 @@
 // Контракт сервиса взаимодействия с Playback API.
 
 import type {
+  PlaybackHistoryQuery,
+  PlaybackHistoryResponse,
   PlaybackResolveResponse,
   RecordPlaybackEventRequest,
 } from '../types/playback-api'
@@ -14,4 +16,12 @@ export interface IPlaybackService {
     event: RecordPlaybackEventRequest,
     accessToken?: string,
   ): Promise<void>
+}
+
+// Контракт получения персональной истории прослушивания.
+export interface IPlaybackHistoryService {
+  getHistory(
+    query?: PlaybackHistoryQuery,
+    signal?: AbortSignal,
+  ): Promise<PlaybackHistoryResponse>
 }

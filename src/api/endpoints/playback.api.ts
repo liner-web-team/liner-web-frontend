@@ -3,6 +3,8 @@
 import { httpClient } from '../clients/http-client'
 
 import type {
+  PlaybackHistoryQuery,
+  PlaybackHistoryResponse,
   PlaybackResolveResponse,
   RecordPlaybackEventRequest,
 } from '../../types/playback-api'
@@ -34,4 +36,23 @@ export async function recordPlaybackEvent(
       }),
     },
   )
+}
+
+// Получает персональную историю прослушивания.
+export async function getPlaybackHistory(
+  query: PlaybackHistoryQuery = {},
+  signal?: AbortSignal,
+): Promise<PlaybackHistoryResponse> {
+  const response = await httpClient.get<PlaybackHistoryResponse>(
+    '/v1/me/history',
+    {
+      params: {
+        limit: query.limit,
+        cursor: query.cursor,
+      },
+      signal,
+    },
+  )
+
+  return response.data
 }
