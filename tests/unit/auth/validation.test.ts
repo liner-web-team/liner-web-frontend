@@ -33,7 +33,7 @@ describe('Auth validation', () => {
 
   it('rejects mismatched registration passwords', () => {
     const errors = validateSignUp({
-      username: 'Test User',
+      username: 'test_user',
       email: 'user@example.com',
       password: 'password123',
       confirmPassword: 'different123',
@@ -44,7 +44,7 @@ describe('Auth validation', () => {
 
   it('accepts valid registration data', () => {
     const errors = validateSignUp({
-      username: 'Test User',
+      username: 'test_user',
       email: 'user@example.com',
       password: 'password123',
       confirmPassword: 'password123',
@@ -63,4 +63,75 @@ describe('Auth validation', () => {
 
     expect(errors.username).toBe('Username is required.')
   })
+
+  it.each([
+    'ab',
+    'a'.repeat(31),
+    'test-user',
+    'test user',
+    'Олексій',
+  ])('rejects invalid username: %s', (username) => {
+    const errors = validateSignUp({
+      username,
+      email: 'user@example.com',
+      password: 'password123',
+      confirmPassword: 'password123',
+    })
+
+    expect(errors.username).toBeDefined()
+  })
+
+  it.each([
+    'abc',
+    'a'.repeat(30),
+    'Alex_123',
+    '  Alex_123  ',
+  ])('accepts valid username: %s', (username) => {
+    const errors = validateSignUp({
+      username,
+      email: 'user@example.com',
+      password: 'password123',
+      confirmPassword: 'password123',
+    })
+
+    expect(hasErrors(errors)).toBe(false)
+  })
+
+  it('rejects a password longer than 256 characters', () => {
+    const password = 'a'.repeat(257)
+
+    const errors = validateSignUp({
+      username: 'test_user',
+      email: 'user@example.com',
+      password,
+      confirmPassword: password,
+    })
+
+    expect(errors.password).toBeDefined()
+  })
+
+  it('accepts a password of exactly 256 characters', () => {
+    const password = 'a'.repeat(256)
+
+    const errors = validateSignUp({
+      username: 'test_user',
+      email: 'user@example.com',
+      password,
+      confirmPassword: password,
+    })
+
+    expect(hasErrors(errors)).toBe(false)
+  })
+
+  it('rejects an email longer than 254 characters', () => {
+    const errors = validateSignUp({
+      username: 'test_user',
+      email: 'a'.repeat(250) + '@example.com',
+      password: 'password123',
+      confirmPassword: 'password123',
+    })
+
+    expect(errors.email).toBeDefined()
+  })
+
 })
