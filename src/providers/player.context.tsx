@@ -15,6 +15,7 @@ import { songs as catalog } from '../data/mockSongs'
 import { usePlayerStore } from '../store/player.store'
 
 import type { Song, RepeatMode } from '../types/music'
+import type { PlaybackContext } from '../types/playback-api'
 
 type PlayerState = {
   currentSong: Song | null
@@ -29,7 +30,7 @@ type PlayerState = {
   shuffle: boolean
   repeat: RepeatMode
   library: string[]
-  play: (song: Song, queue?: Song[]) => void
+  play: (song: Song, queue?: Song[], context?: PlaybackContext) => void
   toggle: () => void
   next: () => void
   prev: () => void
@@ -77,6 +78,7 @@ export function PlayerProvider({
   const setVolume = usePlayerStore((state) => state.setVolume)
 
   const revision = useRef(0)
+  const playbackContext = useRef<PlaybackContext | undefined>(undefined)
 
   const [queue, setQueue] = useState<Song[]>(catalog)
 
@@ -168,6 +170,9 @@ export function PlayerProvider({
     const trackDurationMs = Math.round(song.durationSec * 1000)
 
     void player.load(trackId, {
+      ...(playbackContext.current !== undefined && {
+        context: playbackContext.current,
+      }),
       ...(song.trackSnapshot !== undefined && {
         trackSnapshot: song.trackSnapshot,
       }),
@@ -198,7 +203,10 @@ export function PlayerProvider({
   const play = useCallback((
     song: Song,
     newQueue?: Song[],
+    context?: PlaybackContext,
   ) => {
+    playbackContext.current = context
+
     if (newQueue) {
       setQueue(newQueue)
     }

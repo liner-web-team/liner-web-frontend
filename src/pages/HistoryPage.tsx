@@ -9,6 +9,15 @@ import EmptyState from '../components/ui/EmptyState'
 import ErrorState from '../components/ui/ErrorState'
 import { RowSkeletons } from '../components/ui/Skeleton'
 
+const contextLabels = new Map<string, string>([
+  ['direct', 'Direct'],
+  ['search', 'Search'],
+  ['library', 'Library'],
+  ['album', 'Album'],
+  ['playlist', 'Playlist'],
+  ['radio', 'Radio'],
+  ['explore', 'Explore'],
+])
 export default function HistoryPage() {
   const { play } = usePlayer()
   const history = usePlaybackHistory()
@@ -61,6 +70,11 @@ export default function HistoryPage() {
     </span>
     <span className="ln-row__artist">
       {item.track.artists.map((artist) => artist.name).join(', ')}
+      {item.context && contextLabels.has(item.context.type) && (
+        <span className="ml-2 text-[var(--ln-accent-ink)]">
+          · {contextLabels.get(item.context.type)}
+        </span>
+      )}
     </span>
   </span>
 
@@ -82,7 +96,7 @@ export default function HistoryPage() {
         type: 'track',
       })
 
-      play(song, [song])
+      play(song, [song], { type: 'library' })
     }}
   >
     <Icon name="play" size={18} />

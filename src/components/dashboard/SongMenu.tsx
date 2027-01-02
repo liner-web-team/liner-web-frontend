@@ -1,11 +1,12 @@
 import { useCallback, useRef, useState } from 'react'
 import { useClickOutside } from '../../hooks/useClickOutside'
 import type { Song } from '../../types/music'
+import type { PlaybackContext } from '../../types/playback-api'
 import { usePlayer } from '../../providers/player.context'
 import Icon from '../ui/Icon'
 
 /** `queue` — the list Next/Previous move through after "Play now". */
-export default function SongMenu({ song, queue }: { song: Song; queue?: Song[] }) {
+export default function SongMenu({ song, queue, context }: { song: Song; queue?: Song[]; context?: PlaybackContext }) {
   const [open, setOpen] = useState(false)
   const close = useCallback(() => setOpen(false), [])
   const ref = useRef<HTMLDivElement>(null)
@@ -28,7 +29,7 @@ export default function SongMenu({ song, queue }: { song: Song; queue?: Song[] }
       </button>
       {open && (
         <div className="ln-menu__panel" role="menu">
-          <button type="button" role="menuitem" onClick={() => { play(song, queue ?? [song]); setOpen(false) }}>Play now</button>
+          <button type="button" role="menuitem" onClick={() => { play(song, queue ?? [song], context); setOpen(false) }}>Play now</button>
           <button type="button" role="menuitem" onClick={() => { toggleLibrary(song.id); setOpen(false) }}>
             {saved ? 'Remove from library' : 'Add to library'}
           </button>

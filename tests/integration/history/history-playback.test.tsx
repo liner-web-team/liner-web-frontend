@@ -83,7 +83,7 @@ describe('History playback', () => {
       durationSec: 100,
     })
 
-    expect(mocks.play).toHaveBeenCalledExactlyOnceWith(song, [song])
+    expect(mocks.play).toHaveBeenCalledExactlyOnceWith(song, [song], { type: 'library' })
   })
 
   it('keeps only the latest event for each track', () => {

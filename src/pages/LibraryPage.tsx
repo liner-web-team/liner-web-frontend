@@ -18,7 +18,7 @@ export default function LibraryPage() {
         />
       ) : (
         <div className="ln-panel ln-two-col">
-          {saved.map((s) => <SongRow key={s.id} song={s} queue={saved} />)}
+          {saved.map((s) => <SongRow key={s.id} song={s} queue={saved} context={{ type: 'library' }} />)}
         </div>
       )}
     </section>
