@@ -8,7 +8,7 @@ import {
   setAccessTokenProvider,
 } from '../../../src/api/clients/http-client'
 
-import { resolvePlayback, recordPlaybackEvent } from '../../../src/api/endpoints/playback.api'
+import { resolvePlayback, recordPlaybackEvent, getPlaybackHistory } from '../../../src/api/endpoints/playback.api'
 
 import type { PlaybackResolveResponse, RecordPlaybackEventRequest } from '../../../src/types/playback-api'
 
@@ -165,5 +165,88 @@ describe('Playback API', () => {
       name: 'HttpError', statusCode: 401, code: 'UNAUTHORIZED',
     })
     expect(calls).toBe(1)
+  })
+})
+
+
+describe('Playback History API', () => {
+  afterEach(() => {
+    httpClient.defaults.adapter = originalAdapter
+    setAccessTokenProvider(() => null)
+  })
+
+  it('requests authorized playback history with pagination', async () => {
+    setAccessTokenProvider(() => 'test-token')
+
+    const controller = new AbortController()
+    const cursor = 'a0000000-0000-4000-8000-000000000001'
+
+    const history = {
+      items: [],
+      nextCursor: null,
+    }
+
+    httpClient.defaults.adapter = async (config) => {
+      expect(config.method).toBe('get')
+      expect(config.url).toBe('/v1/me/history')
+      expect(config.headers.get('Authorization')).toBe('Bearer test-token')
+      expect(config.params).toEqual({ limit: 30, cursor })
+      expect(config.signal).toBe(controller.signal)
+
+      return {
+        data: history,
+        status: 200,
+        statusText: 'OK',
+        headers: new AxiosHeaders(),
+        config,
+      }
+    }
+
+    await expect(
+      getPlaybackHistory({ limit: 30, cursor }, controller.signal),
+    ).resolves.toEqual(history)
+  })
+
+  it('returns an empty history', async () => {
+    httpClient.defaults.adapter = async (config) => ({
+      data: { items: [], nextCursor: null },
+      status: 200,
+      statusText: 'OK',
+      headers: new AxiosHeaders(),
+      config,
+    })
+
+    await expect(getPlaybackHistory()).resolves.toEqual({
+      items: [],
+      nextCursor: null,
+    })
+  })
+
+  it('normalizes history server errors', async () => {
+    httpClient.defaults.adapter = async (config) => {
+      throw new AxiosError(
+        'Internal Server Error',
+        'ERR_BAD_RESPONSE',
+        config,
+        undefined,
+        {
+          data: {
+            statusCode: 500,
+            code: 'INTERNAL_SERVER_ERROR',
+            message: 'Internal Server Error',
+          },
+          status: 500,
+          statusText: 'Internal Server Error',
+          headers: new AxiosHeaders(),
+          config,
+        },
+      )
+    }
+
+    await expect(getPlaybackHistory()).rejects.toMatchObject({
+      name: 'HttpError',
+      statusCode: 500,
+      code: 'INTERNAL_SERVER_ERROR',
+    })
   })
 })

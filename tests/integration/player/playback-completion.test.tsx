@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { PlayerProvider, usePlayer } from '../../../src/providers/player.context'
 import { usePlayerStore } from '../../../src/store/player.store'
 import type { Song } from '../../../src/types/music'
+import type { PlaybackContext } from '../../../src/types/playback-api'
 
 const song: Song = {
   id: 'last-song', title: 'Last song', artist: 'Artist', album: '',
@@ -21,14 +22,14 @@ function Probe() {
 }
 
 // Подключает реальный Provider к управляемому состоянию Store.
-async function setup() {
+async function setup(context?: PlaybackContext, queue: Song[] = [song]) {
   const finish = vi.fn()
   const play = vi.fn(async () => {})
   const seek = vi.fn()
   const load = vi.fn(async () => {})
   usePlayerStore.setState({ finishPlaybackSession: finish, play, seek, load })
   render(<PlayerProvider><Probe /></PlayerProvider>)
-  await act(async () => { player.play(song, [song]) })
+  await act(async () => { player.play(song, queue, context) })
   act(() => {
     usePlayerStore.setState({ playback: {
       ...original.playback, trackId: song.playbackTrackId!, status: 'playing',
@@ -71,5 +72,41 @@ describe('PlayerProvider queue completion', () => {
     expect(finish).not.toHaveBeenCalled()
     expect(seek).toHaveBeenCalledWith(0)
     expect(play).toHaveBeenCalledOnce()
+  })
+
+  it('passes playback context to the player engine', async () => {
+    const { load } = await setup({ type: 'search' })
+
+    expect(load).toHaveBeenLastCalledWith('sc:123', {
+      trackDurationMs: 120000,
+      context: { type: 'search' },
+    })
+  })
+
+  it('preserves context while switching tracks in the queue', async () => {
+    const nextSong: Song = {
+      ...song,
+      id: 'next-song',
+      playbackTrackId: 'sc:456',
+    }
+
+    const { load } = await setup({ type: 'search' }, [song, nextSong])
+
+    await act(async () => { player.next() })
+
+    expect(load).toHaveBeenLastCalledWith('sc:456', {
+      trackDurationMs: 120000,
+      context: { type: 'search' },
+    })
+  })
+
+  it('clears the previous context for a new playback without context', async () => {
+    const { load } = await setup({ type: 'library' })
+
+    await act(async () => { player.play(song, [song]) })
+
+    expect(load).toHaveBeenLastCalledWith('sc:123', {
+      trackDurationMs: 120000,
+    })
   })
 })

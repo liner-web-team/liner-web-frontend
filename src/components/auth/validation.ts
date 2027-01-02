@@ -50,13 +50,24 @@ export function validateSignUp(values: {
 
   if (!username) {
     errors.username = 'Username is required.'
+  } else if (!/^[a-z0-9_]{3,30}$/.test(username.toLowerCase())) {
+    errors.username = 'Username must contain 3 to 30 letters, digits or underscores.'
   }
 
   const emailError = validateEmail(values.email)
   const passwordError = validatePassword(values.password)
 
-  if (emailError) errors.email = emailError
-  if (passwordError) errors.password = passwordError
+  if (emailError) {
+    errors.email = emailError
+  } else if (values.email.trim().length > 254) {
+    errors.email = 'Email must not exceed 254 characters.'
+  }
+
+  if (passwordError) {
+    errors.password = passwordError
+  } else if (values.password.length > 256) {
+    errors.password = 'Password must not exceed 256 characters.'
+  }
 
   if (!values.confirmPassword) {
     errors.confirmPassword = 'Confirm your password.'

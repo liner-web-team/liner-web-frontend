@@ -65,3 +65,31 @@ export interface RecordPlaybackEventRequest {
   hasSeekBackward?: boolean
   context?: PlaybackContext
 }
+
+// Запись персональной истории прослушивания.
+export interface PlaybackHistoryItem {
+  id: string
+  playbackSessionId: string
+  listeningSessionId: string
+  track: PlaybackTrackSnapshot
+  playedDurationMs: number
+  completionRate: number
+  completed: boolean
+  skipped: boolean
+  loopCount: number
+  hasSeekBackward: boolean
+  context?: PlaybackContext
+  listenedAt: string
+}
+
+// Параметры получения страницы истории.
+export interface PlaybackHistoryQuery {
+  limit?: number
+  cursor?: string
+}
+
+// Ответ Web Backend.
+export interface PlaybackHistoryResponse {
+  items: PlaybackHistoryItem[]
+  nextCursor: string | null
+}
