@@ -24,7 +24,7 @@ function createItem(id: string): PlaybackHistoryItem {
     playbackSessionId: `playback-${id}`,
     listeningSessionId: `listening-${id}`,
     track: {
-      id: 'sc:123',
+      id: `track-${id}`,
       title: `Track ${id}`,
       artists: [{ name: 'Test Artist' }],
     },

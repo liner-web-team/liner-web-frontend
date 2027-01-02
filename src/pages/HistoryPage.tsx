@@ -1,3 +1,7 @@
+import { selectLatestHistoryItems } from '../utils/selectLatestHistoryItems'
+import { usePlayer } from '../providers/player.context'
+import { mapCatalogTrackToSong } from '../mappers/catalog-track.mapper'
+
 import { formatDateTime } from '../utils/formatDateTime'
 import { usePlaybackHistory } from '../hooks/usePlaybackHistory'
 import Icon from '../components/ui/Icon'
@@ -6,7 +10,9 @@ import ErrorState from '../components/ui/ErrorState'
 import { RowSkeletons } from '../components/ui/Skeleton'
 
 export default function HistoryPage() {
+  const { play } = usePlayer()
   const history = usePlaybackHistory()
+  const latestItems = selectLatestHistoryItems(history.items)
 
   return (
     <section className="ln-section" aria-labelledby="history-heading">
@@ -30,41 +36,58 @@ export default function HistoryPage() {
       ) : (
         <>
           <ul className="ln-panel space-y-1">
-            {history.items.map((item) => (
+            {latestItems.map((item) => (
               <li
-                key={item.id}
-                className="grid grid-cols-[52px_minmax(0,1fr)] sm:grid-cols-[52px_minmax(0,1fr)_auto] items-center gap-3 px-2 py-2"
-              >
-                {item.track.cover?.url ? (
-                  <img
-                    className="ln-row__art"
-                    src={item.track.cover.url}
-                    alt=""
-                    loading="lazy"
-                    referrerPolicy="no-referrer"
-                  />
-                ) : (
-                  <div className="ln-row__art grid place-items-center">
-                    <Icon name="wave" />
-                  </div>
-                )}
+  key={item.id}
+  className="grid grid-cols-[52px_minmax(0,1fr)_auto] items-center gap-3 px-2 py-2 sm:grid-cols-[52px_minmax(0,1fr)_auto_auto]"
+>
+  {item.track.cover?.url ? (
+    <img
+      className="ln-row__art"
+      src={item.track.cover.url}
+      alt=""
+      loading="lazy"
+      referrerPolicy="no-referrer"
+    />
+  ) : (
+    <span className="ln-row__art grid place-items-center">
+      <Icon name="wave" />
+    </span>
+  )}
 
-                <div className="ln-row__text">
-                  <span className="ln-row__title">
-                    {item.track.title}
-                  </span>
-                  <span className="ln-row__artist">
-                    {item.track.artists.map((artist) => artist.name).join(', ')}
-                  </span>
-                </div>
-                              <time
-                  className="ln-row__time col-start-2 sm:col-start-auto sm:text-right"
-                  dateTime={item.listenedAt}
-                  title={item.listenedAt}
-                >
-                  {formatDateTime(item.listenedAt) ?? 'Unknown time'}
-                </time>
-              </li>
+  <span className="ln-row__text">
+    <span className="ln-row__title">
+      {item.track.title}
+    </span>
+    <span className="ln-row__artist">
+      {item.track.artists.map((artist) => artist.name).join(', ')}
+    </span>
+  </span>
+
+  <time
+    className="col-start-2 row-start-2 text-sm tabular-nums text-[var(--ln-muted)] sm:col-start-3 sm:row-start-1"
+    dateTime={item.listenedAt}
+    title={item.listenedAt}
+  >
+    {formatDateTime(item.listenedAt) ?? 'Unknown time'}
+  </time>
+
+  <button
+    type="button"
+    className="ln-icon-btn ln-history-play col-start-3 row-start-1 sm:col-start-4"
+    aria-label={`Play ${item.track.title}`}
+    onClick={() => {
+      const song = mapCatalogTrackToSong({
+        ...item.track,
+        type: 'track',
+      })
+
+      play(song, [song])
+    }}
+  >
+    <Icon name="play" size={18} />
+  </button>
+</li>
             ))}
           </ul>
 
